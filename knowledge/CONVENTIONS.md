@@ -32,10 +32,10 @@ makes GMV about 8% higher, which is the usual reason why two reports disagree.
 ## Dates
 
 - Dates are calendar days in the market's own time zone. Weeks start on Monday.
-- **"Today" is the newest date in the data, not the clock.** Look it up with `max(...)` before using "last 30 days" or "this month".
+- **"Today" is the newest date in the data, not the clock.** It is given with these files. If it is not, look it up with `max(...)` before using "last 30 days" or "this month".
 - The newest day and month are still running. Leave them out of trends, or say they are partial.
 - Growth metrics can add an empty month (or week) after the newest one. Leave it out.
-- Order history covers about one year, so its oldest month is partial too, and year-on-year comparisons are mostly impossible. Check `min(...)`.
+- Order history covers about one year, so its oldest month is partial too, and year-on-year comparisons are mostly impossible.
 - "Last month" is the last complete calendar month. "Last 30 days" is the 30 days ending on the newest full day.
 - Different measures use different days: sales the day of the order, fees the day of settlement, ad results the day of the click. Say which one you used.
 - Recent orders keep moving. Cancellations, completions, returns and settlements of the last few weeks will still rise.

@@ -9,7 +9,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from agent.errors import AgentError
-from agent.loop.display import as_text
+from agent.loop.display import OPTIONS, as_text
 from agent.loop.gateway import ENV_FILE
 from agent.loop.history import Turn
 from agent.loop.knowledge import ROOT
@@ -27,7 +27,8 @@ async def run(question: str, env_file: Path) -> None:
                 print(line, file=sys.stderr)
 
         reply = await answer(question, history, on_step, env_file)
-        print(as_text(reply.blocks))
+        choices = "Please answer:" if reply.status == "clarify" else "To explore next:"
+        print(as_text(reply.blocks).replace(OPTIONS, choices))
         if reply.status != "clarify" or not sys.stdin.isatty():
             return
         history.append(

@@ -34,6 +34,7 @@ from langgraph.prebuilt.tool_node import ToolCallRequest, ToolInvocationError
 from pydantic import BaseModel, ValidationError, create_model
 
 from agent.errors import AgentError
+from agent.loop.dates import read_dates
 from agent.loop.display import (
     Artifact,
     artifacts,
@@ -64,14 +65,14 @@ class Check(BaseModel):
 
 class Reply(BaseModel):
     status: Literal["answer", "clarify", "no_answer"]
-    blocks: list[Artifact]  # text, charts and tables, in the order to show them
+    blocks: list[Artifact]  # text, charts, tables and options, in the order to show them
 
 
 class State(TypedDict, total=False):
     question: str
     history: Sequence[Turn]
     domains: list[str]  # picked from the index in AGENT.md
-    knowledge: str  # the files every later step starts with
+    knowledge: str  # the files every later step starts with, and which days the data covers
     messages: Annotated[list[AnyMessage], operator.add]  # the request and all work on it
     attempts: int  # counting the one under way
     rounds: int  # used in this attempt
@@ -85,19 +86,27 @@ def build_graph(model: ChatOpenAI, gateway_tools: Sequence[BaseTool]) -> Compile
     free_slot = asyncio.Semaphore(MAX_PARALLEL)
 
     async def pick_domain(state: State) -> State:
-        """Route the request with the index in AGENT.md, then load only what it points to."""
+        """Route the request with the index in AGENT.md, then load only what it points to.
+
+        Which days the data covers comes with the files. It changes with every load of the data, so
+        it is queried, while the model picks the domain.
+        """
         report = get_stream_writer()
         report({"id": "route", "type": "route", "status": "running"})
         today = datetime.datetime.now(datetime.UTC).date()
         request = with_history(
-            f"Today is {today:%A} {today} (UTC).\n\n{state['question']}", state.get("history", ())
+            f"Asked on {today:%A} {today} (UTC).\n\n{state['question']}", state.get("history", ())
         )
         route = create_model("Route", domains=(list[Literal[*list_domains()]], ...))
-        domains = (await decide(route, ROUTER, load_files([GUIDE]), request, effort="low")).domains
+        instructions = with_knowledge(ROUTER, load_files([GUIDE]))
+        picked, dates = await asyncio.gather(
+            decide(route, instructions, request, effort="low"), read_dates(gateway_tools)
+        )
+        domains = picked.domains
         report({"id": "route", "type": "route", "status": "done", "domains": domains})
         return {
             "domains": domains,
-            "knowledge": load_domains(domains),
+            "knowledge": f"{load_domains(domains)}\n\n{dates}",
             "messages": [HumanMessage(request)],
             "attempts": 1,
             "rounds": 0,
@@ -181,12 +190,12 @@ def build_graph(model: ChatOpenAI, gateway_tools: Sequence[BaseTool]) -> Compile
             f"<tool_calls>\n{describe_tool_calls(state['messages'])}\n</tool_calls>\n\n"
             f"<draft>\n{state['draft']}\n</draft>"
         )
-        return await decide(Check, CHECKER, state["knowledge"], evidence)
+        instructions = with_knowledge(CHECKER, state["knowledge"])
+        return await decide(Check, instructions, evidence)
 
     async def decide[Output: BaseModel](
         output: type[Output],
         instructions: str,
-        knowledge: str,
         content: str,
         effort: str = "medium",
     ) -> Output:
@@ -194,7 +203,7 @@ def build_graph(model: ChatOpenAI, gateway_tools: Sequence[BaseTool]) -> Compile
         decider = with_effort(model, effort).with_structured_output(
             output, method="json_schema", include_raw=True
         )
-        messages = [SystemMessage(with_knowledge(instructions, knowledge)), HumanMessage(content)]
+        messages = [SystemMessage(instructions), HumanMessage(content)]
         try:
             answer = await decider.ainvoke(messages)
         except ValidationError as error:  # the reply was cut off in the middle of its JSON

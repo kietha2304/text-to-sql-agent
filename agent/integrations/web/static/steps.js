@@ -58,6 +58,7 @@ export function stepsPanel(turn) {
   }
 
   function add(step) {
+    if (!DRAW[step.type]) return; // a saved chat can hold a kind of step there is no longer
     // Someone who scrolled up is reading, so leave them there.
     const follows = below() < 30;
     const before = steps.get(step.id);

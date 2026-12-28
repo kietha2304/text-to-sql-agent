@@ -1,7 +1,10 @@
-"""Charts and tables for the reply.
+"""Charts, tables and options for the reply.
 
 The model picks a query result and says how to show it. The numbers are always copied from that
 result, so a chart or table cannot show a figure the gateway did not return.
+
+Options are choices the user can click: answers to what the agent asks, or what to ask next.
+The model writes them at the end of its reply, so they cost no round of their own.
 """
 
 import re
@@ -23,6 +26,8 @@ SET_BY_THE_PAGE = {"$schema", "data", "datasets", "title", "background", "config
 NOT_ALLOWED = {"data", "datasets", "url", "href", "usermeta"}
 MAX_COLOURS = 6  # the page has no more that can be told apart
 NUMBER = re.compile(r"-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?")
+OPTIONS = "[[options]]"
+OPTION = re.compile(r"(?:[-*•]|\d+[.)])\s+(?P<label>[^|]*[^|\s])\s*(?:\|\s*(?P<detail>.*))?")
 PLACEHOLDER = re.compile(r"[ \t]*\[\[(d\d+)\]\][ \t]*")
 
 ResultId = Annotated[str, Field(description="Id of a query result, such as r3")]
@@ -211,21 +216,60 @@ def missing_displays(draft: str, displays: list[Artifact]) -> list[str]:
 def split_reply(draft: str, displays: list[Artifact]) -> list[Artifact]:
     """Turn "text [[d3]] text" into a text block, that display, and another text block."""
     by_id = {display["id"]: display for display in displays}
+    draft, questions = take_options(draft)
     blocks: list[Artifact] = []
     for number, part in enumerate(PLACEHOLDER.split(draft)):
         if number % 2:
             blocks.append(by_id[part])
         elif part.strip():
             blocks.append({"type": "text", "text": part.strip()})
-    return blocks
+    return [*blocks, {"type": "options", "questions": questions}] if questions else blocks
+
+
+def take_options(draft: str) -> tuple[str, list[Artifact]]:
+    """Take the options out of a draft, in a group for each question they answer.
+
+    Questions to ask next are one group without a question. A line that is neither a question nor
+    an option stays in the text.
+    """
+    text, _, offered = draft.partition(OPTIONS)
+    questions: list[Artifact] = []
+    for line in filter(None, map(str.strip, offered.splitlines())):
+        if line.startswith("?"):
+            tab, _, question = (part.strip("* ") for part in line[1:].partition("|"))
+            if not question:
+                tab, question = f"Question {len(questions) + 1}", tab
+            questions.append({"tab": tab, "question": question, "options": []})
+        elif found := OPTION.fullmatch(line):
+            if not questions:
+                questions.append({"tab": "", "question": "", "options": []})
+            label, detail = found["label"].strip("*"), (found["detail"] or "").strip()
+            questions[-1]["options"].append({"label": label, "detail": detail})
+        else:
+            text += f"\n{line}"
+    return text, questions
 
 
 def as_text(blocks: list[Artifact], max_rows: int = 20) -> str:
     """The reply without a screen: for the terminal, and for the model to read back later."""
-    return "\n\n".join(
-        block["text"] if block["type"] == "text" else display_as_text(block, max_rows)
-        for block in blocks
-    )
+    write = {
+        "text": lambda block: block["text"],
+        "options": options_as_text,
+        "chart": lambda block: display_as_text(block, max_rows),
+        "table": lambda block: display_as_text(block, max_rows),
+    }
+    return "\n\n".join(write[block["type"]](block) for block in blocks)
+
+
+def options_as_text(block: Artifact) -> str:
+    """As the model wrote them, so that it does not learn another way from its earlier replies."""
+    lines = [OPTIONS]
+    # Replies saved before there could be several questions hold a single list.
+    for group in block.get("questions") or [{"question": "", "options": block["options"]}]:
+        if group["question"]:
+            lines.append(f"? {group['tab']} | {group['question']}")
+        lines += [f"- {' | '.join(filter(None, option.values()))}" for option in group["options"]]
+    return "\n".join(lines)
 
 
 def display_as_text(display: Artifact, max_rows: int) -> str:

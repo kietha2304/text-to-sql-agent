@@ -249,6 +249,36 @@ pre { max-height: 320px; margin: 8px 0 0; padding: 12px 14px; overflow: auto; bo
 .link-button { padding: 2px 0; border: 0; background: none; color: var(--text-secondary); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .link-button:hover { color: var(--text); }
 
+/* Choices under a reply. The last row takes any other answer. */
+.options { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); }
+.options h2 { padding: 13px 16px 11px; font-size: 14px; font-weight: 600; }
+/* Several questions: a tab for each, with a tick once it is answered. */
+.option-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--grid); }
+.option-tab { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 0; border-radius: 999px; background: none; color: var(--text-secondary); font-size: 13px; font-weight: 500; cursor: pointer; }
+.option-tab:hover { background: var(--hover); }
+.option-tab[aria-selected="true"] { background: var(--chosen); color: var(--text); }
+.option-tab svg { display: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.option-tab.is-answered svg { display: block; }
+.review { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); gap: 6px 18px; margin: 0; padding: 12px 16px; border-top: 1px solid var(--grid); overflow-wrap: anywhere; }
+.review dt { color: var(--text-muted); }
+.review dd { margin: 0; font-weight: 500; }
+.review dd.muted { font-weight: 400; }
+.review-end { padding: 4px 16px 16px; }
+.pill:disabled { opacity: 0.35; cursor: default; }
+.option { display: block; width: 100%; padding: 11px 16px; border: 0; border-top: 1px solid var(--grid); background: none; text-align: left; overflow-wrap: anywhere; }
+button.option { cursor: pointer; }
+button.option:hover:enabled, .option-other:hover, .option-other:focus-within { background: var(--wash); }
+button.option:focus-visible { outline-offset: -3px; border-radius: var(--radius); }
+.option:disabled { color: var(--text-muted); cursor: default; }
+.option.is-chosen { background: var(--chosen); color: var(--text); }
+.option-other { display: flex; align-items: center; gap: 12px; padding: 6px 8px 6px 16px; cursor: text; }
+.option-other input { flex: 1; min-width: 0; padding: 6px 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+.option-other input::placeholder { color: var(--text-muted); }
+.option-other .send { width: 32px; height: 32px; }
+.option-other:has(input:placeholder-shown) .send { visibility: hidden; }
+/* One question at a time. */
+.is-answering .option, .is-answering .review-end { pointer-events: none; }
+
 /* A chart wider than the page scrolls inside its card. */
 .chart-box { min-height: 120px; overflow-x: auto; }
 .chart-box svg { display: block; }

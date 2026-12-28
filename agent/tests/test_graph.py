@@ -37,6 +37,9 @@ def anyio_backend():
 @tool(response_format="content_and_artifact")
 def run_sql(sql: str):
     """Run a query."""
+    if "newest_day" in sql:
+        days = {"columns": ["first_day", "newest_day"], "rows": [["2025-12-28", "2026-12-28"]]}
+        return "", {**days, "truncated": False, "sql": sql}
     if "gmw" in sql:
         raise ToolException("Unknown column gmw. Did you mean gmv?")
     result = {**MONTHS, "truncated": False, "sql": sql}
@@ -96,6 +99,23 @@ async def test_answers_from_a_query_and_shows_the_evidence_to_the_checker():
     assert steps[2]["status"] == "done" and steps[2]["result"]["row_count"] == 2
 
 
+async def test_the_days_the_data_covers_come_with_the_knowledge():
+    _, _, (_, first, check) = await ask([says(DRAFT), checks("answer")])
+    for request in (first, check):
+        known = request["input"][0]["content"]
+        assert "from 2025-12-28 to 2026-12-28" in known
+        assert "last full day is 2026-12-27 and the last full month is November 2026" in known
+
+    @tool(response_format="content_and_artifact")
+    def run_sql(sql: str):
+        """Run a query."""
+        raise ToolException("There is no table fct_orders.")
+
+    answer, _, (_, first, _) = await ask([says(DRAFT), checks("answer")], tools=[run_sql])
+    assert answer.status == "answer"
+    assert "<dates>" not in first["input"][0]["content"]
+
+
 async def test_only_the_picked_domain_is_loaded_and_other_files_are_opened_when_needed():
     notes = "domains/commercial/tables/fct_orders.md"
     script = [calls("open_knowledge", path=notes), says(DRAFT), checks("answer")]
@@ -144,6 +164,59 @@ async def test_gives_up_after_the_last_attempt_without_showing_the_draft():
 async def test_can_ask_the_user_or_say_the_data_cannot_answer(verdict):
     answer, _, _ = await ask([says("Which do you mean?"), checks(verdict)])
     assert (answer.status, as_text(answer.blocks)) == (verdict, "Which do you mean?")
+
+
+@pytest.mark.parametrize("verdict", ["clarify", "answer"])
+async def test_a_reply_can_end_with_options_which_later_questions_still_see(verdict):
+    draft = (
+        "It depends.\n\n[[options]]\n? Sales | Which sales?\n- **GMV** | Confirmed orders\n"
+        "2. Revenue\n\n? When | Which period?\n- November"
+    )
+    answer, _, (*_, check) = await ask([says(draft), checks(verdict)])
+    assert answer.blocks == [
+        {"type": "text", "text": "It depends."},
+        {
+            "type": "options",
+            "questions": [
+                {
+                    "tab": "Sales",
+                    "question": "Which sales?",
+                    "options": [
+                        {"label": "GMV", "detail": "Confirmed orders"},
+                        {"label": "Revenue", "detail": ""},
+                    ],
+                },
+                {
+                    "tab": "When",
+                    "question": "Which period?",
+                    "options": [{"label": "November", "detail": ""}],
+                },
+            ],
+        },
+    ]
+    assert "[[options]]" in check["input"][-1]["content"]
+
+    # Before there could be several questions, a saved reply held one list.
+    older = [{"type": "options", "options": [{"label": "Net sales", "detail": ""}]}]
+    history = [
+        {"question": "What were sales?", "blocks": blocks, "steps": []}
+        for blocks in (older, answer.blocks)
+    ]
+    _, _, (_, first, _) = await ask([says(DRAFT), checks("answer")], "Sales: GMV", history)
+    seen = first["input"][1]["content"]
+    assert "[[options]]\n- Net sales\n" in seen
+    assert "? Sales | Which sales?\n- GMV | Confirmed orders\n- Revenue\n? When | " in seen
+
+
+async def test_what_to_ask_next_is_one_list_without_a_question():
+    draft = f"{DRAFT}\n\n[[options]]\n- Which markets grew? | GMV by market"
+    answer, _, _ = await ask([says(draft), checks("answer")])
+    [group] = answer.blocks[1]["questions"]
+    assert group == {
+        "tab": "",
+        "question": "",
+        "options": [{"label": "Which markets grew?", "detail": "GMV by market"}],
+    }
 
 
 async def test_explores_in_rounds_and_one_failed_query_does_not_lose_the_others():

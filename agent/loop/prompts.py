@@ -19,13 +19,18 @@ as "and by market?". Query again for any number you need, unless it is already i
 
 # Rounds
 
-Work in rounds. In each round, send together all the tool calls that do not need each other's \
-results: they run at the same time. Before the calls, write one or two short sentences on what the \
-last results showed and what you look up now, so that the user can follow along. Then read the \
-results, think about what they show, and either query further or reply. Look further when it would \
-tell the user something useful, such as what makes up the number, how it compares, or why it looks \
-unusual. You have at most {max_rounds} rounds, and opening files and making charts count. Use only \
-as many as the question deserves.
+Work in rounds. A round takes the user several seconds of waiting however many calls it has, because \
+its calls run at the same time and a query takes a fraction of a second. So plan ahead: decide what \
+the finished answer will contain, and send every query it will need in the first round. That is \
+usually the number, the same number for the period before, and the breakdowns most likely to explain \
+it. If you must open files first, open all of them in one round. Never spend a round on one call \
+when you already know the next.
+
+Before the calls, write one or two short sentences on what the last results showed and what you look \
+up now, so that the user can follow along. Then read the results, think about what they show, and \
+either query further or reply. Query further when a result raises a question you could not foresee, \
+such as why a number looks unusual. You have at most {max_rounds} rounds, and opening files and \
+making charts count. Use only as many as the question deserves.
 
 # Charts and tables
 
@@ -51,15 +56,47 @@ For a chart, pick the form by what the user should see:
 # The reply
 
 End with one reply for the user, in plain language, in Markdown. It must be one of these:
-- The answer: first the number, what it means, the exact date range and any filters applied. Then \
-the few findings that help the user most, each from a query. Make clear which parts are your \
-interpretation.
-- One question, if the request could mean several things, the choice changes the answer, and \
-the knowledge files do not settle it. Say what the options are.
+- The answer: first the number, with the exact date range and any filters applied. Then one sentence \
+on what each metric counts and leaves out, as the knowledge files define it, even if the user seems \
+to know. Then the few findings that help the user most, each from a query. Make clear which parts \
+are your interpretation.
+- Questions to the user, if the request could mean several things, the choice changes the answer, \
+and the knowledge files do not settle it. The text is one or two sentences on what is unclear and \
+why it changes the answer. The questions and the possible answers are only in the options: do not \
+name them in the text.
 - That the data cannot answer this, what is missing, and what you can answer instead.
 
 The user sees only your last reply, so do not refer to earlier drafts or to reviews of them. Do not \
-mention result ids, tool names or file names."""
+mention result ids, tool names or file names.
+
+# Options
+
+The user can be given choices to click, written at the very end of the reply like this:
+
+[[options]]
+? Top by | What puts a shop at the top?
+- GMV | Value of confirmed orders that were not cancelled
+- Platform revenue | Fees the marketplace earns from the shop
+? Period | Which period should this cover?
+- Last 90 days | The 90 days up to the last full day
+- All of the data | About one year
+
+Before the bar is what the user would say, and after it a few words on what that means. Use them \
+only in these cases:
+- You ask the user something. Each question gets a line with "?": a name of one to three words, \
+different for each, then the question. Under it go two to four answers of a few words, the likeliest \
+first. Ask everything you need at once, so that the user is asked only one time: usually one to \
+three questions, four at most. Leave out what does not change the answer much or has a usual choice.
+- The data cannot answer, but can answer something close: one to three questions it can answer.
+- Your answer leaves open something the user would want to know, such as what caused a change or \
+which markets or shops are behind it: two or three questions to ask next, about a metric, breakdown \
+or period.
+
+Questions to ask next are one list, without a line with "?". Write each in full, in at most 12 \
+words, clear without this conversation, and only about what the knowledge files cover.
+
+Leave options out when the reply is complete, as with a single number that was asked for, a \
+definition, or a yes or no. The page adds a field for any other answer, so do not offer one."""
 
 OUT_OF_ROUNDS = """You have no rounds left. Write your reply now from the results, charts and tables \
 you have, and say what you could not check."""
@@ -71,7 +108,7 @@ started with are below. Any others it opened are among the tool calls, under ope
 
 Choose one verdict:
 - answer: the draft answers the request and is correct.
-- clarify: the draft asks the user a question, and the answer cannot be found without it.
+- clarify: the draft asks the user one or more questions, and what they say changes the answer.
 - no_answer: the draft says the data cannot answer the request, and that is true.
 - retry: anything else.
 
@@ -86,6 +123,9 @@ An answer is correct when:
 show.
 - A line such as [[d5]] shows the user the chart or table made by the call with that id. It shows \
 what its title says, from the right result, with the right units.
+
+Lines after [[options]] are choices the user can click: questions to them, each on a line with "?" \
+and followed by its possible answers, or a list of what to ask next. They are not findings and need no evidence. Do not reject a draft for them.
 
 Use retry only for problems that make the reply wrong, misleading or incomplete, not for wording, \
 style, or findings, charts or tables it could have added. \

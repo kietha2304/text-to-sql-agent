@@ -1,7 +1,8 @@
 # agent
 
 Takes a question, finds the right part of `knowledge/`, gets the data through the gateway's MCP tools,
-and checks its own draft before replying with text, charts and tables. It holds no data credentials:
+and checks its own draft before replying with text, charts and tables, and options to click when they
+help. It holds no data credentials:
 all data access goes through `gateway/`.
 
 It is a [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) graph that uses an OpenAI
@@ -12,9 +13,9 @@ model. People reach it through a web chat or the terminal.
 ```mermaid
 flowchart TD
     request(["Question, with the<br/>chat so far"]) --> route["<b>pick_domain</b><br/>from the index<br/>in AGENT.md"]
-    route -- "shared files and<br/>domain INDEX.md" --> think
+    route -- "shared files, INDEX.md<br/>and the data's dates" --> think
 
-    think["<b>think</b><br/>Read the results so far.<br/>Is another round<br/>worth it?"]
+    think["<b>think</b><br/>First: plan every query<br/>the answer needs.<br/>Then: is another round<br/>worth it?"]
     think == "yes, up to<br/>8 rounds" ==> run[["<b>run_calls</b><br/>up to 8 at once"]]
     run == results ==> think
 
@@ -26,8 +27,10 @@ flowchart TD
     check == "rejected, up to<br/>5 attempts" ==> think
     check -- "yes" --> answer(["Answer: text,<br/>charts, tables"])
     check -- "cannot be answered,<br/>or 5 failed attempts" --> none(["No answer, and why"])
-    check -- "request is<br/>ambiguous" --> clarify(["Clarifying question"])
+    check -- "request is<br/>ambiguous" --> clarify(["Clarifying questions"])
     displays -.-> answer
+    answer & none & clarify -. "if needed" .-> options["Options to click, and Other.<br/>A tab for each question"]
+    options -. "the choices are the<br/>next message" .-> request
 ```
 
 Thick arrows are the two loops: the inner one explores the data, the outer one retries a rejected
@@ -35,11 +38,11 @@ draft. Both have a limit, so neither can run forever.
 
 | Step | What it does |
 | --- | --- |
-| `pick_domain` | A short model call reads the index in `AGENT.md` and picks the domains |
+| `pick_domain` | A short model call reads the index in `AGENT.md` and picks the domains. Meanwhile one quick query finds the first and newest day in the data |
 | `think` | The model reads the results so far. It asks for more calls, or writes a draft |
 | `run_calls` | Runs the calls of a round at the same time: knowledge files, MCP tools, charts and tables |
 | `check_answer` | A separate model call compares the draft with the tool results and the knowledge |
-| `respond` | Puts the charts and tables in their place in the text, or says no trusted answer was found |
+| `respond` | Puts the charts, tables and options in their place in the reply, or says no trusted answer was found |
 
 A rejected draft goes back to `think` with the reason. After 5 rejected attempts the user is told there
 is no trusted answer, and is not shown the rejected draft.
@@ -91,9 +94,13 @@ The model is told to follow this path, but code does not force it. The check ste
 
 ### Rounds and limits
 
-In each round the model sends every call that does not depend on another's result, and they run at the
-same time. It then reads the results and decides whether to look further, for example at what makes up
-the number or why it looks unusual.
+Almost all of the waiting is the model thinking, not the database: a round takes several seconds, a query
+under one. So the model plans ahead. It works out what the answer will need and sends all of those queries
+in the first round, where they run at the same time. It then reads the results and goes another round only
+for what it could not foresee, such as why a number looks unusual, or to make a chart or table.
+
+The dates come with the files for the same reason. "Last month" depends on the newest day in the data, and
+without it the model has to spend a round asking.
 
 | Limit | Value | When it is reached |
 | --- | --- | --- |
@@ -111,6 +118,7 @@ rounds too.
 | --- | --- |
 | `AGENT.md` | Always. It is all the router sees |
 | `GLOSSARY.md`, `CONVENTIONS.md` | Always, once the domain is picked |
+| Which days the data covers | Always. It is not a file: every load of the data changes it, so it is queried for each question |
 | `domains/<domain>/INDEX.md` | Only for the domains picked |
 | Table notes, examples and the SQL of a metric | Only when the model opens them with `open_knowledge` |
 
@@ -135,6 +143,27 @@ The model decides whether a chart or table helps. A single number or a definitio
 - **One look.** The page sets the colours, fonts and size, for light and dark. Every chart can be switched to
   its table.
 
+## Options to click
+
+A reply can end with options. They are for two cases:
+
+- **The request is unclear.** The agent says what is unclear, then asks everything it needs at once, usually
+  one to three questions and at most four. Each question has a tab with its own options. The page moves on to
+  the next tab when one is answered, and the last tab, **Submit**, shows all the answers before they are sent.
+- **There is something worth asking next.** The options are full questions about a metric, a breakdown or a
+  period. The agent offers them when its answer leaves something open, or when the data cannot answer but
+  can answer something close.
+
+A complete answer, such as a single number, has none. With one list and no tabs, a click sends at once. The
+page adds **Other** to every list, with a field for any other answer.
+
+What the user chooses becomes the next message of the chat, with a line for each question, so the agent sees
+it with what it asked. The questions are then settled and show what was chosen. Questions to ask next can
+still be clicked later.
+
+The model writes the options at the end of its draft, after a line `[[options]]`, so they cost no round. In
+the terminal they are a plain list, and you type the answer.
+
 ## The web chat
 
 ```mermaid
@@ -153,8 +182,8 @@ flowchart LR
   folds up when the reply is there, and opens again with a click. Each query opens to show its SQL and first
   20 rows.
 - **History.** Chats are kept in the database `analytics_agent`, in the metadata Postgres of e2e-data-platform.
-  Charts and tables are stored with their rows, so an old chat shows what was answered then. A follow-up
-  question sees the last 10 turns.
+  Replies are stored whole, charts and tables with their rows, so an old chat shows what was answered then. A
+  follow-up question sees the last 10 turns.
 - **An answer belongs to the server, not the page.** Close or reload the page and it carries on. If the server
   stops, the question is marked as interrupted and can be asked again.
 - **No login.** Everyone who can open the page sees every chat, so it only listens on this computer.
@@ -217,7 +246,8 @@ OpenAI not to store them (`store=False`).
 | `loop/model.py` | The OpenAI model and its settings. The only file that knows the provider |
 | `loop/knowledge.py` | Loads a domain, and opens single files for the model |
 | `loop/gateway.py` | Starts the gateway and turns its MCP tools into LangChain tools |
-| `loop/display.py` | Checks charts and tables, and fills them from a query result |
+| `loop/dates.py` | Queries which days the data covers |
+| `loop/display.py` | Checks charts and tables, fills them from a query result, and takes the options out of a draft |
 | `loop/history.py` | Puts the last turns of the chat in front of a question |
 | `loop/run.py` | Answers one question, start to finish. The terminal and the web chat both use it |
 | `integrations/` | Where people reach the agent. One folder for each place: `web/` today, Slack later |
@@ -247,8 +277,8 @@ Do not run them at the same time as the gateway tests on one StarRocks: those fa
 
 - **Limits:** the constants at the top of `loop/graph.py`.
 - **Model:** `OPENAI_MODEL` in `agent/.env`. For another provider, `loop/model.py`.
-- **How far the model explores, and when it draws a chart:** step 7 in `knowledge/AGENT.md`, and `ANALYST` in
-  `loop/prompts.py`.
+- **How far the model explores, and when it draws a chart or offers options:** step 7 in `knowledge/AGENT.md`,
+  and `ANALYST` in `loop/prompts.py`.
 - **What counts as a correct answer:** `CHECKER` in `loop/prompts.py`.
 - **The look of the page:** the tokens at the top of `integrations/web/static/chat.css`, copied from the
   Marketplace Insights dashboard. Charts: `look()` in `chart.js`.

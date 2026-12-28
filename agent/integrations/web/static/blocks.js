@@ -1,6 +1,7 @@
-// The agent's reply: text, charts and tables, in the order it chose.
+// The agent's reply: text, charts, tables and options, in the order it chose.
 
 import { canDraw, chartBox } from './chart.js';
+import { optionsCard } from './options.js';
 import { el, fill, plural, resultTable, table } from './page.js';
 
 // Text formatting only. Links and pictures are left out: the agent has no use for them, and text
@@ -23,17 +24,28 @@ export function markdown(source, more = '') {
   return node;
 }
 
-// Returns the elements, and a function that lets go of the charts when the chat is closed.
-export function drawBlocks(blocks) {
+// Returns the elements, a function that lets go of the charts when the chat is closed, and one for
+// when the next question has been asked.
+export function drawBlocks({ blocks, status }, choose) {
   const discards = [];
+  const closes = [];
   const nodes = blocks.map((block) => {
     if (block.type === 'text') return markdown(block.text);
     if (block.type === 'table') return tableCard(block);
+    if (block.type === 'options') {
+      const { card, close } = optionsCard(block, status === 'clarify', choose);
+      closes.push(close);
+      return card;
+    }
     const { card, discard } = chartCard(block);
     discards.push(discard);
     return card;
   });
-  return { nodes, discard: () => discards.forEach((discard) => discard()) };
+  return {
+    nodes,
+    discard: () => discards.forEach((discard) => discard()),
+    close: (question) => closes.forEach((close) => close(question)),
+  };
 }
 
 const heading = (block, ...more) => el('div', { class: 'card-head' }, el('h2', {}, block.title), ...more);

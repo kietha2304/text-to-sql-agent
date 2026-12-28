@@ -129,6 +129,7 @@ async function openChat(id, { remember = true } = {}) {
 
 function addTurn(turn) {
   const view = drawTurn(turn);
+  shown.at(-1)?.close(turn.question);
   shown.push(view);
   byId('turns').append(view.node);
   if (turn.status === 'running') watch(turn, view);
@@ -139,17 +140,20 @@ function drawTurn(turn) {
   const steps = stepsPanel(turn);
   const reply = el('div', { class: 'reply' });
   const node = el('article', { class: 'turn' }, el('div', { class: 'question' }, turn.question), steps.panel, reply);
-  let discard = () => {};
+  let drawn = null;
 
   function finish(finished) {
     steps.finish(finished);
-    const drawn = drawBlocks(finished.blocks);
-    discard = drawn.discard;
+    drawn = drawBlocks(finished, send);
     fill(reply, ENDINGS[finished.status]?.(finished) ?? drawn.nodes);
   }
 
   if (turn.status === 'running') steps.start(); else finish(turn);
-  return { node, addStep: steps.add, finish, discard: () => { steps.discard(); discard(); } };
+  return {
+    node, addStep: steps.add, finish,
+    close: (question) => drawn?.close(question),
+    discard: () => { steps.discard(); drawn?.discard(); },
+  };
 }
 
 const again = (turn) => el('button', { type: 'button', class: 'link-button', onclick: () => send(turn.question) }, 'Ask again');
@@ -164,6 +168,7 @@ function setRunning(turnId) {
   runningTurn = turnId;
   byId('stop').hidden = !turnId;
   byId('send').hidden = Boolean(turnId);
+  byId('turns').classList.toggle('is-answering', Boolean(turnId));
 }
 
 const atBottom = () => innerHeight + scrollY > document.body.scrollHeight - 120;
@@ -207,8 +212,10 @@ async function send(question) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ question, conversation_id: chat }),
     });
-    box.value = '';
-    fit(box);
+    if (box.value === question) { // not when an option was chosen: the box may hold a draft
+      box.value = '';
+      fit(box);
+    }
     if (!chat) setChat(turn.conversation_id, question, { remember: true });
     addTurn(turn);
     scrollTo(0, document.body.scrollHeight);
