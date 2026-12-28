@@ -1,0 +1,85 @@
+version: 2
+
+models:
+  - name: fct_settlements
+    description: "One row per completed order: how its money was divided between the shop and the platform when the order completed and the escrow was released to the seller's wallet. Amounts are in the market's currency, and those ending in _usd are converted at the exchange rate of release_date. release_date is in the market's time zone."
+    config:
+      meta:
+        hidden_columns:
+          _refreshed_at: "Only for loading."
+    columns:
+      - name: settlement_id
+        data_type: bigint
+        description: "Primary key."
+      - name: order_id
+        data_type: bigint
+        description: "Order settled. An order is settled once."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop that is paid."
+      - name: market_code
+        data_type: varchar
+        description: "Market that shop sells in."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of the amounts."
+      - name: release_date
+        data_type: date
+        description: "Calendar day the money was released to the wallet. Fee revenue is counted on this day."
+      - name: released_at
+        data_type: datetime
+        description: "When the money was released to the wallet."
+      - name: items_amount
+        data_type: decimal(16, 2)
+        description: "Value of the goods, as on the order."
+      - name: shop_voucher_amount
+        data_type: decimal(14, 2)
+        description: "Discount from the shop's own voucher, which the seller bears."
+      - name: refund_amount
+        data_type: decimal(16, 2)
+        description: "Value of goods refunded to the buyer through returns before the order completed."
+      - name: commission_fee
+        data_type: decimal(14, 2)
+        description: "The marketplace's commission: the rate for the market, category and kind of shop, on the goods after the shop voucher and refunds."
+      - name: service_fee
+        data_type: decimal(14, 2)
+        description: "Fee for the free-shipping and cashback programmes the shop has joined."
+      - name: transaction_fee
+        data_type: decimal(14, 2)
+        description: "Payment handling fee, at the rate of the payment method."
+      - name: platform_fee_amount
+        data_type: decimal(16, 2)
+        description: "What the platform earns on the order: commission_fee plus service_fee plus transaction_fee."
+      - name: shipping_fee_paid_by_buyer
+        data_type: decimal(14, 2)
+        description: "Delivery charge the buyer paid after the shipping discount."
+      - name: shipping_rebate_from_platform
+        data_type: decimal(14, 2)
+        description: "What the platform adds towards delivery, mainly the value of free-shipping vouchers."
+      - name: actual_shipping_cost
+        data_type: decimal(14, 2)
+        description: "What the carrier charged, taken out of the settlement."
+      - name: escrow_amount
+        data_type: decimal(16, 2)
+        description: "What reaches the seller's wallet: items_amount less shop_voucher_amount, refund_amount, commission_fee, service_fee and transaction_fee, plus shipping_fee_paid_by_buyer and shipping_rebate_from_platform, less actual_shipping_cost."
+      - name: usd_rate
+        data_type: decimal(18, 10)
+        description: "US dollars for one unit of the currency on release_date. Null when dim_exchange_rates has no rate for that day."
+      - name: items_amount_usd
+        data_type: decimal(26, 2)
+        description: "items_amount in US dollars."
+      - name: platform_fee_amount_usd
+        data_type: decimal(26, 2)
+        description: "platform_fee_amount in US dollars."
+      - name: commission_fee_usd
+        data_type: decimal(24, 2)
+        description: "commission_fee in US dollars."
+      - name: service_fee_usd
+        data_type: decimal(24, 2)
+        description: "service_fee in US dollars."
+      - name: transaction_fee_usd
+        data_type: decimal(24, 2)
+        description: "transaction_fee in US dollars."
+      - name: escrow_amount_usd
+        data_type: decimal(26, 2)
+        description: "escrow_amount in US dollars."

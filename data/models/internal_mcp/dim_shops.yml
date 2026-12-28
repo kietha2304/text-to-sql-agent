@@ -1,0 +1,75 @@
+version: 2
+
+models:
+  - name: dim_shops
+    description: "One row per shop: a seller on the marketplace. A shop belongs to one user and sells in one market. Status, ratings, followers and balances are the values now, not a history. joined_date and joined_month are in the market's time zone."
+    columns:
+      - name: shop_id
+        data_type: bigint
+        description: "Primary key."
+      - name: owner_user_id
+        data_type: bigint
+        description: "User who opened the shop."
+      - name: market_code
+        data_type: varchar
+        description: "Market the shop sells in."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of that market. Every amount of the shop is in it."
+      - name: shop_name
+        data_type: varchar
+        description: "Name shown to buyers."
+      - name: shop_type
+        data_type: varchar
+        description: "standard, preferred (a badge earned by good service) or mall (an official brand store)."
+      - name: shop_status
+        data_type: varchar
+        description: "pending_review until verified, then active. on_holiday when the seller pauses, suspended by the platform, closed for good."
+      - name: is_cross_border
+        data_type: boolean
+        description: "True when the shop ships from another country into the market."
+      - name: ships_from_country
+        data_type: varchar
+        description: "ISO country code parcels are sent from."
+      - name: fulfilment_type
+        data_type: varchar
+        description: "seller when the shop packs and hands over its own parcels, platform when its stock sits in the marketplace's fulfilment centres."
+      - name: in_free_shipping_programme
+        data_type: boolean
+        description: "True when the shop has joined the free-shipping programme: its buyers get free-shipping vouchers and the shop pays a service fee on each order."
+      - name: in_cashback_programme
+        data_type: boolean
+        description: "True when the shop has joined the coins cashback programme, for a further service fee."
+      - name: rating_average
+        data_type: decimal(3, 2)
+        description: "Average of the published ratings of the shop's products, 1 to 5. Null until the first rating."
+      - name: rating_count
+        data_type: int
+        description: "Number of published ratings behind the average."
+      - name: follower_count
+        data_type: int
+        description: "Users following the shop now."
+      - name: wallet_balance
+        data_type: decimal(16, 2)
+        description: "Money in the seller's wallet now, in the market's currency: released order income not yet withdrawn."
+      - name: ad_credit_balance
+        data_type: decimal(16, 2)
+        description: "Prepaid advertising credit left, in the market's currency."
+      - name: products
+        data_type: bigint
+        description: "Listings of the shop in any status, drafts and banned listings included."
+      - name: active_products
+        data_type: bigint
+        description: "Listings on sale now (status active)."
+      - name: staff_count
+        data_type: bigint
+        description: "People who may work in the shop's seller centre now, the owner included."
+      - name: joined_at
+        data_type: datetime
+        description: "When the shop was opened."
+      - name: joined_date
+        data_type: date
+        description: "Calendar day the shop was opened."
+      - name: joined_month
+        data_type: date
+        description: "First day of the month the shop was opened in."

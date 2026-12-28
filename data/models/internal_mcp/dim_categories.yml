@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: dim_categories
+    description: "One row per level 3 category, the level products are listed in, with the two levels above it. The category tree is shared by all markets."
+    columns:
+      - name: category_id
+        data_type: bigint
+        description: "Primary key: the level 3 category."
+      - name: category_name
+        data_type: varchar
+        description: "Name shown in the navigation."
+      - name: level2_category_id
+        data_type: bigint
+        description: "The category one level up."
+      - name: level2_category_name
+        data_type: varchar
+        description: "Name of that level 2 category."
+      - name: level1_category_id
+        data_type: bigint
+        description: "The top-level category. Commission rates are set at this level."
+      - name: level1_category_name
+        data_type: varchar
+        description: "Name of the top-level category."
+      - name: is_active
+        data_type: boolean
+        description: "False once the category is closed to new listings."

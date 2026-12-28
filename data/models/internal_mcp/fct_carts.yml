@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: fct_carts
+    description: "One row per shopping cart, with what is in it now. A cart is checked out, or abandoned after a week without activity. Items the user took out again are not counted. Carts arrive within minutes and users hourly, so the cart of a brand-new user has no market or currency until the next load of users. cart_date is in the time zone of the user's market, or the UTC day while the user is missing."
+    columns:
+      - name: cart_id
+        data_type: bigint
+        description: "Primary key."
+      - name: user_id
+        data_type: bigint
+        description: "User the cart belongs to."
+      - name: market_code
+        data_type: varchar
+        description: "Market of the user's account. Null while the user is missing from the users table."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of that market, which cart_value is in. Null while the user is missing from the users table."
+      - name: platform
+        data_type: varchar
+        description: "Where the cart was filled: android, ios or web."
+      - name: cart_status
+        data_type: varchar
+        description: "active, checked_out or abandoned."
+      - name: is_checked_out
+        data_type: boolean
+        description: "True when the cart was checked out."
+      - name: is_abandoned
+        data_type: boolean
+        description: "True when the cart was abandoned: a week passed without activity."
+      - name: items
+        data_type: bigint
+        description: "Lines in the cart now, one per variant added. 0 for an empty cart."
+      - name: units
+        data_type: bigint
+        description: "Units wanted, summed over those lines. 0 for an empty cart."
+      - name: cart_value
+        data_type: decimal(35, 2)
+        description: "Units times the price each item had when it was added, summed over the cart. 0 for an empty cart."
+      - name: cart_date
+        data_type: date
+        description: "Calendar day the first item was added."
+      - name: created_at
+        data_type: datetime
+        description: "When the first item was added."
+      - name: updated_at
+        data_type: datetime
+        description: "When the cart last changed."

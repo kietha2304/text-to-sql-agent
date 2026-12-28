@@ -1,0 +1,19 @@
+name: knowledge-check
+
+on:
+  pull_request:
+    paths: ["knowledge/**", "scripts/build_table_cards.py", ".github/workflows/knowledge-check.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check that every table has notes and every link works
+        run: python scripts/build_table_cards.py --check

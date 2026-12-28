@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: fct_penalty_points
+    description: "One row per penalty the marketplace gave a shop for breaking its rules. Points add up within a calendar quarter and bring restrictions at set totals. Rows are only ever added. issue_date is in the market's time zone."
+    columns:
+      - name: penalty_id
+        data_type: bigint
+        description: "Primary key."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop penalised."
+      - name: market_code
+        data_type: varchar
+        description: "Market the shop sells in."
+      - name: violation_type
+        data_type: varchar
+        description: "late_shipment, non_fulfilment (the seller cancelled or never shipped), prohibited_listing, counterfeit, spam_listing, abusive_chat or fake_orders."
+      - name: points
+        data_type: int
+        description: "Points given, 1 to 3 by how serious the violation is."
+      - name: order_id
+        data_type: bigint
+        description: "Order behind the penalty. Null for listing and chat violations."
+      - name: product_id
+        data_type: bigint
+        description: "Listing behind the penalty. Null for order and chat violations."
+      - name: quarter
+        data_type: varchar
+        description: "Calendar quarter the points count in, for example 2026-Q4. Totals start again each quarter."
+      - name: issue_date
+        data_type: date
+        description: "Calendar day the points were given."
+      - name: issued_at
+        data_type: datetime
+        description: "When the points were given."

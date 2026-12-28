@@ -1,0 +1,20 @@
+name: evals
+
+on:
+  pull_request:
+    paths: ["data/**", "knowledge/**", "gateway/**", "agent/**", "evals/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # TODO: run only the domains affected by the change.
+      # Fails until evals/runner/run.py is written, so it never passes untested.
+      - run: python evals/runner/run.py --suite domains

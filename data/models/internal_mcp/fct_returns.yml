@@ -1,0 +1,63 @@
+version: 2
+
+models:
+  - name: fct_returns
+    description: "One row per return or refund request a buyer raised after delivery, before the order completes. Requests in every status are here. request_date is in the market's time zone."
+    columns:
+      - name: return_id
+        data_type: bigint
+        description: "Primary key."
+      - name: order_id
+        data_type: bigint
+        description: "Order the request is about."
+      - name: user_id
+        data_type: bigint
+        description: "Buyer who raised it."
+      - name: shop_id
+        data_type: bigint
+        description: "The shop that sold the order."
+      - name: market_code
+        data_type: varchar
+        description: "Market the order was placed in."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of the amounts."
+      - name: return_type
+        data_type: varchar
+        description: "refund_only when the buyer keeps or never got the goods, return_and_refund when the goods go back."
+      - name: return_reason
+        data_type: varchar
+        description: "not_received, wrong_item, damaged, not_as_described, missing_parts, counterfeit or changed_mind."
+      - name: return_status
+        data_type: varchar
+        description: "requested, accepted by the seller, disputed by the seller and passed to the platform, refunded, rejected or cancelled by the buyer."
+      - name: is_disputed
+        data_type: boolean
+        description: "True when the seller contested the request and the platform had to decide."
+      - name: is_refunded
+        data_type: boolean
+        description: "True when the request ended in a refund."
+      - name: lines
+        data_type: bigint
+        description: "Order lines the request covers."
+      - name: units
+        data_type: bigint
+        description: "Units the request covers, summed over its lines."
+      - name: refund_amount
+        data_type: decimal(16, 2)
+        description: "What the buyer gets back, in the market's currency. Zero until refunded."
+      - name: refund_amount_usd
+        data_type: decimal(26, 2)
+        description: "refund_amount in US dollars, at the exchange rate of the day the order was placed."
+      - name: request_date
+        data_type: date
+        description: "Calendar day the buyer raised the request."
+      - name: requested_at
+        data_type: datetime
+        description: "When the buyer raised the request."
+      - name: resolved_at
+        data_type: datetime
+        description: "When it was refunded, rejected or cancelled. Null while open."
+      - name: hours_to_resolve
+        data_type: double
+        description: "Hours from the request to its resolution, to one decimal. Null while open."

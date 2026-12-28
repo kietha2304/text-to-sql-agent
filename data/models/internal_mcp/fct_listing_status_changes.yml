@@ -1,0 +1,39 @@
+version: 2
+
+models:
+  - name: fct_listing_status_changes
+    description: "One row for every change of a product listing's status: review, delisting and bans. Rows are only ever added. change_date is in the market's time zone."
+    columns:
+      - name: status_change_id
+        data_type: bigint
+        description: "Primary key."
+      - name: product_id
+        data_type: bigint
+        description: "Product whose status changed."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop that lists the product."
+      - name: market_code
+        data_type: varchar
+        description: "Market that shop sells in."
+      - name: level1_category_id
+        data_type: bigint
+        description: "Top-level category of the product."
+      - name: from_status
+        data_type: varchar
+        description: "Status before. Null for the row written when the listing was created."
+      - name: to_status
+        data_type: varchar
+        description: "Status after: draft, pending_review, active, delisted or banned."
+      - name: reason
+        data_type: varchar
+        description: "Why, for example review_passed, seller_request, out_of_stock, prohibited_item, counterfeit or wrong_category."
+      - name: changed_by
+        data_type: varchar
+        description: "seller, platform_staff or system."
+      - name: change_date
+        data_type: date
+        description: "Calendar day the status changed."
+      - name: changed_at
+        data_type: datetime
+        description: "When the status changed."

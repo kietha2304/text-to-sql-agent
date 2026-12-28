@@ -1,0 +1,33 @@
+version: 2
+
+models:
+  - name: fct_ad_credit_transactions
+    description: "The ledger of shops' prepaid advertising credit: one row per change. Top-ups, free credit from the platform, each day's ad spend, and refunds. Rows are only ever added, and a shop's rows add up to its ad credit balance. transaction_date is in the market's time zone."
+    columns:
+      - name: ad_credit_transaction_id
+        data_type: bigint
+        description: "Primary key."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop whose credit changed."
+      - name: market_code
+        data_type: varchar
+        description: "Market the shop sells in."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of the amount."
+      - name: transaction_type
+        data_type: varchar
+        description: "top_up (the seller bought credit), free_credit (given by the platform), daily_spend (one row per shop and day with ad spend) or refund."
+      - name: amount
+        data_type: decimal(14, 2)
+        description: "Credit added (positive) or used (negative), in the market's currency."
+      - name: amount_usd
+        data_type: decimal(24, 2)
+        description: "amount in US dollars, at the exchange rate of transaction_date."
+      - name: transaction_date
+        data_type: date
+        description: "Calendar day the credit changed."
+      - name: transacted_at
+        data_type: datetime
+        description: "When the credit changed."

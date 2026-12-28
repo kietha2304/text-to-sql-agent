@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: fct_wallet_transactions
+    description: "The ledger of sellers' wallets: one row per change. Income from settled orders, withdrawals to the bank, ad credit bought from the wallet, adjustments and penalties. Rows are only ever added, and a shop's rows add up to its wallet balance. activity_date is in the market's time zone."
+    config:
+      meta:
+        hidden_columns:
+          _refreshed_at: "Only for loading."
+    columns:
+      - name: wallet_transaction_id
+        data_type: bigint
+        description: "Primary key."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop whose wallet changed."
+      - name: market_code
+        data_type: varchar
+        description: "Market the shop sells in."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of the amount."
+      - name: transaction_type
+        data_type: varchar
+        description: "order_income, withdrawal, ad_top_up, adjustment or penalty."
+      - name: amount
+        data_type: decimal(16, 2)
+        description: "Money added (positive) or taken (negative), in the market's currency."
+      - name: order_id
+        data_type: bigint
+        description: "Order whose settlement this is. Null for other types."
+      - name: withdrawal_id
+        data_type: bigint
+        description: "Withdrawal this is. Null for other types."
+      - name: activity_date
+        data_type: date
+        description: "Calendar day the wallet changed."
+      - name: transacted_at
+        data_type: datetime
+        description: "When the wallet changed."

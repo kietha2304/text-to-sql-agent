@@ -1,0 +1,160 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: "One row per order: what one buyer bought from one shop in one checkout. Each order is one parcel and is settled with the shop on its own. Every order is here, unpaid and cancelled ones included: for sales keep is_confirmed, and leave out is_cancelled unless cancelled orders should count. Amounts are in the market's currency unless the name ends in _usd. The fee and escrow columns are empty until the order completes and is settled. order_date is in the market's time zone."
+    config:
+      meta:
+        hidden_columns:
+          _refreshed_at: "Only for loading."
+    columns:
+      - name: order_id
+        data_type: bigint
+        description: "Primary key."
+      - name: order_sn
+        data_type: varchar
+        description: "Order number shown to the buyer and the seller. Unique."
+      - name: checkout_id
+        data_type: bigint
+        description: "Checkout the order came from."
+      - name: user_id
+        data_type: bigint
+        description: "The buyer."
+      - name: shop_id
+        data_type: bigint
+        description: "The shop that sold it."
+      - name: market_code
+        data_type: varchar
+        description: "Market the order was placed in."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of the amounts."
+      - name: logistics_channel_id
+        data_type: bigint
+        description: "Delivery service the buyer chose."
+      - name: payment_method_id
+        data_type: bigint
+        description: "How the buyer chose to pay at checkout."
+      - name: payment_method_type
+        data_type: varchar
+        description: "Kind of that payment method: cod (cash on delivery), e_wallet, card, bank_transfer or pay_later."
+      - name: platform
+        data_type: varchar
+        description: "Where the buyer checked out: android, ios or web."
+      - name: order_source
+        data_type: varchar
+        description: "What led to the order: organic browsing, search, ads, affiliate, live or campaign."
+      - name: order_status
+        data_type: varchar
+        description: "unpaid until payment arrives, to_ship while the seller packs, shipped, delivered, completed once the buyer confirms or the confirmation period passes, or cancelled."
+      - name: is_confirmed
+        data_type: boolean
+        description: "False while the order is unpaid, and for an order cancelled because the buyer never paid (cancel_reason payment_timeout): such an order was never a sale. True for every other order, including those cancelled later."
+      - name: is_cancelled
+        data_type: boolean
+        description: "True when the order status is cancelled, whoever cancelled it and for whatever reason."
+      - name: is_completed
+        data_type: boolean
+        description: "True once the buyer confirmed receipt or the confirmation period passed and the money was released to the seller."
+      - name: cancel_reason
+        data_type: varchar
+        description: "Why the order was cancelled, for example payment_timeout, changed_mind, out_of_stock or delivery_failed. Null unless cancelled."
+      - name: cancelled_by
+        data_type: varchar
+        description: "buyer, seller or system. Null unless cancelled."
+      - name: is_cod
+        data_type: boolean
+        description: "True when the buyer pays the courier in cash on delivery."
+      - name: is_first_order
+        data_type: boolean
+        description: "True for the buyer's first confirmed order: the lowest order id among their orders that were paid for or are to be paid on delivery. Stays true if that order is cancelled later."
+      - name: order_date
+        data_type: date
+        description: "Calendar day the buyer placed the order."
+      - name: ordered_at
+        data_type: datetime
+        description: "When the buyer placed the order."
+      - name: item_count
+        data_type: bigint
+        description: "Lines on the order."
+      - name: total_quantity
+        data_type: bigint
+        description: "Units ordered, summed over the lines."
+      - name: items_amount
+        data_type: decimal(16, 2)
+        description: "Value of the goods: unit price times quantity over the order's lines, after the seller's own price discounts and before vouchers, coins and shipping. This is the sales figure (GMV)."
+      - name: shop_voucher_amount
+        data_type: decimal(14, 2)
+        description: "Taken off by a voucher the shop issued. Borne by the seller."
+      - name: platform_voucher_amount
+        data_type: decimal(14, 2)
+        description: "Taken off by a platform voucher. Borne by the platform: the seller is still paid for it."
+      - name: coins_redeemed_amount
+        data_type: decimal(14, 2)
+        description: "Paid with loyalty coins, in the order's currency. Borne by the platform."
+      - name: shipping_fee
+        data_type: decimal(14, 2)
+        description: "Delivery charge for the parcel before any shipping discount."
+      - name: shipping_discount_amount
+        data_type: decimal(14, 2)
+        description: "Taken off the delivery charge by a free-shipping voucher."
+      - name: total_amount
+        data_type: decimal(16, 2)
+        description: "What the buyer pays: items_amount less shop_voucher_amount, platform_voucher_amount and coins_redeemed_amount, plus shipping_fee less shipping_discount_amount."
+      - name: refunded_amount
+        data_type: decimal(26, 2)
+        description: "Sum of the completed refunds against the order, for a cancellation or a return. 0 when there is none."
+      - name: commission_fee
+        data_type: decimal(14, 2)
+        description: "The marketplace's commission on the order, from its settlement. Null until the order is settled."
+      - name: service_fee
+        data_type: decimal(14, 2)
+        description: "Fee for the free-shipping and cashback programmes the shop has joined, from the settlement. Null until the order is settled."
+      - name: transaction_fee
+        data_type: decimal(14, 2)
+        description: "Payment handling fee at the rate of the payment method, from the settlement. Null until the order is settled."
+      - name: platform_fee_amount
+        data_type: decimal(16, 2)
+        description: "What the platform earns on the order: commission_fee plus service_fee plus transaction_fee. Null until the order is settled."
+      - name: escrow_amount
+        data_type: decimal(16, 2)
+        description: "What reached the seller's wallet for the order, after fees, refunds and shipping. Null until the order is settled."
+      - name: usd_rate
+        data_type: decimal(18, 10)
+        description: "US dollars for one unit of the order's currency on order_date. Null when dim_exchange_rates has no rate for that day."
+      - name: items_amount_usd
+        data_type: decimal(26, 2)
+        description: "items_amount in US dollars, at the exchange rate of order_date."
+      - name: total_amount_usd
+        data_type: decimal(26, 2)
+        description: "total_amount in US dollars, at the exchange rate of order_date."
+      - name: platform_fee_amount_usd
+        data_type: decimal(26, 2)
+        description: "platform_fee_amount in US dollars, at the exchange rate of order_date, not of the day the order was settled."
+      - name: ship_by_at
+        data_type: datetime
+        description: "Deadline for handing the parcel to the carrier, set when the order is paid from the longest days_to_ship of its products."
+      - name: paid_at
+        data_type: datetime
+        description: "When payment arrived. For cash on delivery, when the courier collected it."
+      - name: shipped_at
+        data_type: datetime
+        description: "When the carrier picked the parcel up."
+      - name: delivered_at
+        data_type: datetime
+        description: "When the parcel was delivered."
+      - name: completed_at
+        data_type: datetime
+        description: "When the order completed and its money was released to the seller."
+      - name: cancelled_at
+        data_type: datetime
+        description: "When the order was cancelled."
+      - name: is_late_shipment
+        data_type: boolean
+        description: "True when the carrier picked the parcel up after ship_by_at. Null until the parcel is picked up, so an overdue order that has not shipped yet is not flagged."
+      - name: hours_to_ship
+        data_type: double
+        description: "Hours from payment to pickup by the carrier, to one decimal. For cash on delivery the clock starts when the order is placed. Null until the parcel is picked up."
+      - name: hours_to_deliver
+        data_type: double
+        description: "Hours from pickup by the carrier to delivery, to one decimal. Null until delivered."

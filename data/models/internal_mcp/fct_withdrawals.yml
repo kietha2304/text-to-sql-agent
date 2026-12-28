@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: fct_withdrawals
+    description: "One row per transfer from a seller's wallet to their bank account, on request or on the weekly automatic payout. request_date is in the market's time zone."
+    config:
+      meta:
+        hidden_columns:
+          bank_name: "Where a seller holds their bank account."
+    columns:
+      - name: withdrawal_id
+        data_type: bigint
+        description: "Primary key."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop withdrawing."
+      - name: market_code
+        data_type: varchar
+        description: "Market the shop sells in."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of the amount."
+      - name: amount
+        data_type: decimal(16, 2)
+        description: "Amount sent to the bank, in the market's currency."
+      - name: withdrawal_status
+        data_type: varchar
+        description: "processing, completed, or failed, in which case the money goes back to the wallet as an adjustment."
+      - name: request_date
+        data_type: date
+        description: "Calendar day the withdrawal was requested."
+      - name: requested_at
+        data_type: datetime
+        description: "When the withdrawal was requested."
+      - name: completed_at
+        data_type: datetime
+        description: "When the bank confirmed it. Null until then."
+      - name: hours_to_complete
+        data_type: double
+        description: "Hours from the request to the bank's confirmation, to one decimal. Null until confirmed."

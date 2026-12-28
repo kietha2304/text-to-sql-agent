@@ -1,0 +1,156 @@
+version: 2
+
+semantic_models:
+  - name: support_tickets
+    description: "Requests to the marketplace's support team, counted on the day they were opened."
+    model: ref('fct_support_tickets')
+    defaults: {agg_time_dimension: open_date}
+    entities:
+      - {name: ticket, type: primary, expr: ticket_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: buyer, type: foreign, expr: user_id}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: order, type: foreign, expr: order_id}
+      - {name: calendar_day, type: foreign, expr: open_date}
+    dimensions:
+      - {name: open_date, type: time, type_params: {time_granularity: day}}
+      - {name: requester_type, type: categorical}
+      - {name: ticket_category, type: categorical}
+      - {name: priority, type: categorical}
+      - {name: contact_channel, type: categorical}
+      - {name: ticket_status, type: categorical}
+      - {name: is_resolved, type: categorical}
+    measures:
+      - {name: ticket_count, agg: count, expr: ticket_id}
+      - {name: rated_ticket_count, agg: count, expr: satisfaction_score}
+      - {name: ticket_average_satisfaction, agg: average, expr: satisfaction_score}
+      - {name: ticket_average_hours_to_response, agg: average, expr: hours_to_first_response}
+      - {name: ticket_median_hours_to_response, agg: median, expr: hours_to_first_response}
+      - {name: ticket_average_hours_to_resolution, agg: average, expr: hours_to_resolution}
+
+  - name: reviews
+    description: "Product ratings, counted on the day of the review."
+    model: ref('fct_product_reviews')
+    defaults: {agg_time_dimension: review_date}
+    entities:
+      - {name: review, type: primary, expr: review_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: product, type: foreign, expr: product_id}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: buyer, type: foreign, expr: user_id}
+      - {name: calendar_day, type: foreign, expr: review_date}
+    dimensions:
+      - {name: review_date, type: time, type_params: {time_granularity: day}}
+      - {name: rating, type: categorical}
+      - {name: is_published, type: categorical}
+      - {name: has_comment, type: categorical}
+      - {name: has_media, type: categorical}
+      - {name: has_seller_reply, type: categorical}
+    measures:
+      - {name: review_count, agg: count, expr: review_id}
+      - {name: review_average_rating, agg: average, expr: rating}
+
+metrics:
+  # Support tickets
+  - name: support_tickets
+    label: Support tickets
+    description: "Requests for help to the marketplace's own team, from buyers and sellers. The number grows with orders."
+    type: simple
+    type_params: {measure: {name: ticket_count, fill_nulls_with: 0}}
+
+  - name: resolved_tickets
+    label: Resolved tickets
+    description: "Support tickets that were solved, by the day they were opened."
+    type: simple
+    type_params: {measure: {name: ticket_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('ticket__is_resolved') }}"
+
+  - name: ticket_resolution_rate
+    label: Ticket resolution rate
+    description: "Resolved tickets divided by all, as a fraction. Tickets of the last two weeks can still be open."
+    type: ratio
+    type_params: {numerator: resolved_tickets, denominator: support_tickets}
+
+  - name: open_tickets
+    label: Open tickets
+    description: "Support tickets not solved yet, by the day they were opened."
+    type: simple
+    type_params: {measure: {name: ticket_count, fill_nulls_with: 0}}
+    filter: "NOT {{ Dimension('ticket__is_resolved') }}"
+
+  - name: average_hours_to_first_response
+    label: Average hours to first response
+    description: "Hours until support first answered. Chat and phone take about a quarter of an hour and email about ten hours, so split it by ticket__contact_channel."
+    type: simple
+    type_params: {measure: ticket_average_hours_to_response}
+
+  - name: median_hours_to_first_response
+    label: Median hours to first response
+    description: "Half of the answered tickets got their first answer within this many hours."
+    type: simple
+    type_params: {measure: ticket_median_hours_to_response}
+
+  - name: average_hours_to_resolution
+    label: Average hours to resolution
+    description: "Hours until a ticket was solved, solved tickets only. Looks too good for the last two weeks, because quick ones are solved first."
+    type: simple
+    type_params: {measure: ticket_average_hours_to_resolution}
+
+  - name: support_satisfaction
+    label: Support satisfaction
+    description: "Average score, 1 to 5, over the tickets that were rated. Under half are: show ticket_rated_share next to it."
+    type: simple
+    type_params: {measure: ticket_average_satisfaction}
+
+  - name: rated_tickets
+    label: Rated tickets
+    description: "Support tickets the asker gave a score."
+    type: simple
+    type_params: {measure: {name: rated_ticket_count, fill_nulls_with: 0}}
+
+  - name: ticket_rated_share
+    label: Share of tickets rated
+    description: "Rated tickets divided by all, as a fraction."
+    type: ratio
+    type_params: {numerator: rated_tickets, denominator: support_tickets}
+
+  # Product reviews
+  - name: reviews
+    label: Reviews
+    description: "Product ratings buyers can see, by the day of the review. That is about 11 days after the order. Only about one order line in four is rated."
+    type: simple
+    type_params: {measure: {name: review_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('review__is_published') }}"
+
+  - name: average_rating
+    label: Average rating
+    description: "Average of the ratings buyers can see, 1 to 5. Months and categories differ by a few hundredths, so do not present that as a finding."
+    type: simple
+    type_params: {measure: review_average_rating}
+    filter: "{{ Dimension('review__is_published') }}"
+
+  - name: low_ratings
+    label: Low ratings
+    description: "Published reviews with 1 or 2 stars."
+    type: simple
+    type_params: {measure: {name: review_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('review__is_published') }} AND {{ Dimension('review__rating') }} <= 2"
+
+  - name: low_rating_share
+    label: Share of low ratings
+    description: "Low ratings divided by reviews, as a fraction."
+    type: ratio
+    type_params: {numerator: low_ratings, denominator: reviews}
+
+  - name: reviews_with_reply
+    label: Reviews with a reply
+    description: "Published reviews the seller answered."
+    type: simple
+    type_params: {measure: {name: review_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('review__is_published') }} AND {{ Dimension('review__has_seller_reply') }}"
+
+  - name: seller_reply_rate
+    label: Seller reply rate
+    description: "Reviews with a reply divided by reviews, as a fraction."
+    type: ratio
+    type_params: {numerator: reviews_with_reply, denominator: reviews}

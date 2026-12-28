@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: dim_affiliates
+    description: "One row per user in the affiliate programme: they share product links and earn commission on the orders that follow."
+    columns:
+      - name: affiliate_id
+        data_type: bigint
+        description: "Primary key."
+      - name: user_id
+        data_type: bigint
+        description: "The affiliate's account."
+      - name: market_code
+        data_type: varchar
+        description: "Market the affiliate promotes in."
+      - name: tier
+        data_type: varchar
+        description: "standard, premium or key_opinion_leader. Higher tiers earn a higher commission."
+      - name: main_channel
+        data_type: varchar
+        description: "Where the affiliate mostly shares links: tiktok, facebook, instagram, youtube, blog or messaging."
+      - name: follower_count
+        data_type: int
+        description: "Audience size the affiliate declared."
+      - name: affiliate_status
+        data_type: varchar
+        description: "active or suspended."
+      - name: joined_at
+        data_type: datetime
+        description: "When the user joined the programme."

@@ -1,0 +1,31 @@
+name: isolation
+
+on:
+  pull_request:
+    paths: ["gateway/**", "infra/**", "evals/isolation/**", "evals/runner/**", ".github/workflows/isolation.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  isolation:
+    runs-on: ubuntu-latest
+    services:
+      starrocks:  # A throwaway server: the tests log in as root and try to do damage.
+        image: starrocks/allin1-ubuntu:4.1.8
+        ports: ["19030:9030"]
+    env:
+      STARROCKS_TEST_PORT: "19030"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Wait for StarRocks
+        run: |
+          for _ in $(seq 60); do
+            mysql -h 127.0.0.1 -P 19030 -u root -e "SHOW BACKENDS" 2>/dev/null | grep -q true && exit 0
+            sleep 3
+          done
+          echo "StarRocks did not start" && exit 1
+      # TODO: also run the agent-level cases once evals/isolation/ has some.
+      - name: Test the SQL guard, read-only user and account isolation
+        run: uv run --locked --project gateway python -m pytest gateway/tests

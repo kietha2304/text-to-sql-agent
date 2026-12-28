@@ -1,0 +1,61 @@
+version: 2
+
+models:
+  - name: fct_checkouts
+    description: "One row per checkout: what a buyer pays for in one go. A checkout with items from several shops becomes one order per shop. Checkouts that were never paid are included. Amounts are in the market's currency unless the name ends in _usd. checkout_date is in the market's time zone."
+    config:
+      meta:
+        hidden_columns:
+          _refreshed_at: "Only for loading."
+    columns:
+      - name: checkout_id
+        data_type: bigint
+        description: "Primary key."
+      - name: user_id
+        data_type: bigint
+        description: "The buyer."
+      - name: cart_id
+        data_type: bigint
+        description: "Cart that was checked out. Null for a buy-now purchase."
+      - name: market_code
+        data_type: varchar
+        description: "Market the purchase was made in."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of the amounts."
+      - name: platform
+        data_type: varchar
+        description: "Where the buyer checked out: android, ios or web."
+      - name: payment_method_id
+        data_type: bigint
+        description: "How the buyer chose to pay."
+      - name: payment_method_type
+        data_type: varchar
+        description: "Kind of that payment method: cod (cash on delivery), e_wallet, card, bank_transfer or pay_later."
+      - name: order_count
+        data_type: int
+        description: "Number of orders the checkout was split into, one per shop."
+      - name: total_amount
+        data_type: decimal(16, 2)
+        description: "What the buyer owes for all its orders together. Equals the sum of their total_amount."
+      - name: total_amount_usd
+        data_type: decimal(26, 2)
+        description: "total_amount in US dollars, at the exchange rate of checkout_date."
+      - name: checkout_date
+        data_type: date
+        description: "Calendar day the buyer placed the checkout."
+      - name: checked_out_at
+        data_type: datetime
+        description: "When the buyer placed the checkout."
+      - name: payment_attempts
+        data_type: bigint
+        description: "Payment attempts made for the checkout, in any status. With cash on delivery each order is paid on its own, so there can be one per order. 0 when none yet."
+      - name: failed_payment_attempts
+        data_type: bigint
+        description: "Of those, attempts that failed. Expired attempts are not counted."
+      - name: is_paid
+        data_type: boolean
+        description: "True once at least one payment for the checkout has succeeded. With cash on delivery that is as soon as the first of its orders is paid to the courier."
+      - name: first_paid_at
+        data_type: datetime
+        description: "When the first successful payment was made. Null until then."

@@ -1,0 +1,95 @@
+version: 2
+
+models:
+  - name: fct_shipments
+    description: "One row per parcel. Each order is one parcel, created when the seller arranges shipment. ship_date is the day the seller arranged shipment, in the market's time zone."
+    config:
+      meta:
+        hidden_columns:
+          tracking_number: "Opens the parcel's page at the carrier, which can show the buyer's address."
+          _refreshed_at: "Only for loading."
+    columns:
+      - name: shipment_id
+        data_type: bigint
+        description: "Primary key."
+      - name: order_id
+        data_type: bigint
+        description: "Order in the parcel."
+      - name: user_id
+        data_type: bigint
+        description: "The buyer of the order."
+      - name: shop_id
+        data_type: bigint
+        description: "The shop that sold the order."
+      - name: market_code
+        data_type: varchar
+        description: "Market the order was placed in."
+      - name: logistics_channel_id
+        data_type: bigint
+        description: "Delivery service carrying the parcel."
+      - name: carrier_name
+        data_type: varchar
+        description: "Name of the carrier."
+      - name: service_level
+        data_type: varchar
+        description: "economy, standard, express, same_day, or cross_border for parcels shipped from another country."
+      - name: shipment_status
+        data_type: varchar
+        description: "pending_pickup, in_transit, out_for_delivery, delivered, delivery_failed, returning, returned_to_sender or lost."
+      - name: is_delivered
+        data_type: boolean
+        description: "True when the status is delivered."
+      - name: is_delivery_failed
+        data_type: boolean
+        description: "True when the status is delivery_failed, returning or returned_to_sender: the parcel did not reach the buyer. A lost parcel is not counted here."
+      - name: handover_method
+        data_type: varchar
+        description: "How the parcel reaches the carrier: pickup at the seller, drop_off by the seller, or fulfilment_centre when the platform ships it."
+      - name: fulfilment_centre_id
+        data_type: bigint
+        description: "Fulfilment centre the parcel left from. Null when the seller shipped it."
+      - name: is_cod
+        data_type: boolean
+        description: "True when the buyer pays the courier in cash on delivery."
+      - name: cod_amount
+        data_type: decimal(16, 2)
+        description: "Cash the courier has to collect, in the market's currency. Null unless cash on delivery."
+      - name: weight_grams
+        data_type: int
+        description: "Weight the carrier measured, in grams."
+      - name: shipping_cost
+        data_type: decimal(14, 2)
+        description: "What the carrier charges for the parcel, in the market's currency."
+      - name: shipping_cost_usd
+        data_type: decimal(24, 2)
+        description: "shipping_cost in US dollars, at the exchange rate of the day the order was placed."
+      - name: delivery_attempts
+        data_type: int
+        description: "Times the courier tried to deliver."
+      - name: failed_delivery_scans
+        data_type: bigint
+        description: "Scans of the parcel that record a failed delivery attempt. 0 when there is none."
+      - name: scans
+        data_type: bigint
+        description: "Tracking scans the carrier has reported for the parcel. 0 when none yet."
+      - name: ship_date
+        data_type: date
+        description: "Calendar day the seller arranged shipment."
+      - name: arranged_at
+        data_type: datetime
+        description: "When the seller arranged shipment."
+      - name: picked_up_at
+        data_type: datetime
+        description: "When the carrier took the parcel."
+      - name: delivered_at
+        data_type: datetime
+        description: "When it was delivered."
+      - name: is_late_shipment
+        data_type: boolean
+        description: "True when the carrier picked the parcel up after the order's ship-by deadline. Null until the parcel is picked up."
+      - name: days_in_transit
+        data_type: double
+        description: "Days from pickup to delivery, to two decimals. Null until delivered."
+      - name: is_on_time
+        data_type: boolean
+        description: "True when the parcel was delivered within the slowest delivery its service promises (max_days after pickup). Null until delivered."

@@ -1,0 +1,351 @@
+version: 2
+
+semantic_models:
+  - name: settlements
+    description: "Completed orders, counted on the day their money was released."
+    model: ref('fct_settlements')
+    defaults: {agg_time_dimension: release_date}
+    entities:
+      - {name: settlement, type: primary, expr: settlement_id}
+      - {name: order, type: foreign, expr: order_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: calendar_day, type: foreign, expr: release_date}
+    dimensions:
+      - {name: release_date, type: time, type_params: {time_granularity: day}}
+    measures:
+      - {name: settlement_count, agg: count, expr: settlement_id}
+      - {name: platform_fees_usd, agg: sum, expr: platform_fee_amount_usd}
+      - {name: commission_usd, agg: sum, expr: commission_fee_usd}
+      - {name: service_fees_usd, agg: sum, expr: service_fee_usd}
+      - {name: transaction_fees_usd, agg: sum, expr: transaction_fee_usd}
+      - {name: settled_goods_value_usd, agg: sum, expr: items_amount_usd}
+      - {name: escrow_usd, agg: sum, expr: escrow_amount_usd}
+      - {name: carrier_cost_usd, agg: sum, expr: actual_shipping_cost * usd_rate}
+      - {name: shipping_paid_by_buyers_usd, agg: sum, expr: shipping_fee_paid_by_buyer * usd_rate}
+      - {name: shipping_rebate_usd, agg: sum, expr: shipping_rebate_from_platform * usd_rate}
+
+  - name: checkouts
+    description: "Checkouts, counted on the day they were made."
+    model: ref('fct_checkouts')
+    defaults: {agg_time_dimension: checkout_date}
+    entities:
+      - {name: checkout, type: primary, expr: checkout_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: buyer, type: foreign, expr: user_id}
+      - {name: calendar_day, type: foreign, expr: checkout_date}
+    dimensions:
+      - {name: checkout_date, type: time, type_params: {time_granularity: day}}
+      - {name: platform, type: categorical}
+      - {name: payment_method_type, type: categorical}
+      - {name: is_paid, type: categorical}
+      - {name: has_failed_payment, type: categorical, expr: failed_payment_attempts > 0}
+    measures:
+      - {name: checkout_count, agg: count, expr: checkout_id}
+      - {name: checkout_amount_usd, agg: sum, expr: total_amount_usd}
+
+  - name: payments
+    description: "Payment attempts, counted on the day of the attempt."
+    model: ref('fct_payments')
+    defaults: {agg_time_dimension: payment_date}
+    entities:
+      - {name: payment, type: primary, expr: payment_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: buyer, type: foreign, expr: user_id}
+      - {name: calendar_day, type: foreign, expr: payment_date}
+    dimensions:
+      - {name: payment_date, type: time, type_params: {time_granularity: day}}
+      - {name: payment_method_type, type: categorical}
+      - {name: payment_status, type: categorical}
+      - {name: failure_reason, type: categorical}
+      - {name: is_successful, type: categorical}
+    measures:
+      - {name: payment_attempt_count, agg: count, expr: payment_id}
+      - {name: payment_amount_usd, agg: sum, expr: amount_usd}
+
+  - name: refunds
+    description: "Refunds to buyers, counted on the day they were started."
+    model: ref('fct_refunds')
+    defaults: {agg_time_dimension: refund_date}
+    entities:
+      - {name: refund, type: primary, expr: refund_id}
+      - {name: order, type: foreign, expr: order_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: buyer, type: foreign, expr: user_id}
+      - {name: calendar_day, type: foreign, expr: refund_date}
+    dimensions:
+      - {name: refund_date, type: time, type_params: {time_granularity: day}}
+      - {name: refund_reason, type: categorical}
+      - {name: refund_status, type: categorical}
+    measures:
+      - {name: refund_count, agg: count, expr: refund_id}
+      - {name: refund_amount_paid_usd, agg: sum, expr: amount_usd}
+
+  - name: withdrawals
+    description: "Transfers from sellers' wallets to their banks, counted on the day of the request."
+    model: ref('fct_withdrawals')
+    defaults: {agg_time_dimension: request_date}
+    entities:
+      - {name: withdrawal, type: primary, expr: withdrawal_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: calendar_day, type: foreign, expr: request_date}
+    dimensions:
+      - {name: request_date, type: time, type_params: {time_granularity: day}}
+      - {name: withdrawal_status, type: categorical}
+    measures:
+      - {name: withdrawal_count, agg: count, expr: withdrawal_id}
+      - {name: withdrawal_average_hours, agg: average, expr: hours_to_complete}
+
+metrics:
+  # Revenue
+  - name: revenue
+    label: Revenue
+    description: "What the platform earns in US dollars: fee revenue plus ad revenue. Before the vouchers, coins and shipping rebates the platform pays for."
+    type: derived
+    type_params:
+      expr: fee_revenue + ad_revenue
+      metrics:
+        - name: fee_revenue
+        - name: ad_revenue
+
+  - name: revenue_growth_month_over_month
+    label: Revenue growth, month over month
+    description: "Change of revenue against the month before, as a fraction. Group by metric_time__month. The running month is compared with a whole month, so it looks too low."
+    type: derived
+    type_params:
+      expr: (fee_revenue + ad_revenue) / nullif(fees_month_before + ads_month_before, 0) - 1
+      metrics:
+        - name: fee_revenue
+        - name: ad_revenue
+        - {name: fee_revenue, alias: fees_month_before, offset_window: 1 month}
+        - {name: ad_revenue, alias: ads_month_before, offset_window: 1 month}
+
+  - name: fee_revenue
+    label: Fee revenue
+    description: "Commission, service fees and transaction fees in US dollars, on the day the order settled. That is about a week after the order was placed."
+    type: simple
+    type_params: {measure: {name: platform_fees_usd, fill_nulls_with: 0}}
+
+  - name: commission_revenue
+    label: Commission
+    description: "The commission part of fee revenue, in US dollars."
+    type: simple
+    type_params: {measure: {name: commission_usd, fill_nulls_with: 0}}
+
+  - name: service_fee_revenue
+    label: Service fees
+    description: "The part of fee revenue that sellers pay for programmes such as free shipping and cashback, in US dollars."
+    type: simple
+    type_params: {measure: {name: service_fees_usd, fill_nulls_with: 0}}
+
+  - name: transaction_fee_revenue
+    label: Transaction fees
+    description: "The part of fee revenue charged for handling the payment, in US dollars."
+    type: simple
+    type_params: {measure: {name: transaction_fees_usd, fill_nulls_with: 0}}
+
+  - name: settled_gmv
+    label: Settled GMV
+    description: "Value of the goods of orders settled in the period, in US dollars. The base of the fee part of the take rate. For sales use gmv."
+    type: simple
+    type_params: {measure: settled_goods_value_usd}
+
+  - name: settled_orders
+    label: Settled orders
+    description: "Orders whose money was divided between the seller and the platform in the period."
+    type: simple
+    type_params: {measure: settlement_count}
+
+  - name: take_rate
+    label: Take rate
+    description: "What the platform keeps of each dollar sold, as a fraction: fees divided by the GMV they were charged on, plus ad revenue divided by GMV."
+    type: derived
+    type_params:
+      expr: fee_revenue / settled_gmv + ad_revenue / gmv
+      metrics:
+        - name: fee_revenue
+        - name: settled_gmv
+        - name: ad_revenue
+        - name: gmv
+
+  - name: fee_take_rate
+    label: Fee take rate
+    description: "The fee part of the take rate: fee revenue divided by settled GMV, as a fraction."
+    type: ratio
+    type_params: {numerator: fee_revenue, denominator: settled_gmv}
+
+  - name: ad_take_rate
+    label: Ad take rate
+    description: "The advertising part of the take rate: ad revenue divided by GMV, as a fraction."
+    type: ratio
+    type_params: {numerator: ad_revenue, denominator: gmv}
+
+  - name: seller_earnings
+    label: Seller earnings
+    description: "What was released to sellers' wallets for completed orders, after fees, in US dollars. Not what they withdrew to their banks."
+    type: simple
+    type_params: {measure: escrow_usd}
+
+  # What the platform gives up. Shipping is by settlement, vouchers and coins by order date.
+  - name: platform_voucher_discount
+    label: Platform vouchers off goods
+    description: "What the platform's own vouchers took off the price of goods sold, in US dollars, by the day of the order. Free shipping is not in it."
+    type: simple
+    type_params: {measure: {name: platform_voucher_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('order__is_confirmed') }} AND NOT {{ Dimension('order__is_cancelled') }}"
+
+  - name: coin_discount
+    label: Coins used on sales
+    description: "What buyers paid with loyalty coins on goods sold, in US dollars, by the day of the order. The platform pays for it."
+    type: simple
+    type_params: {measure: {name: coins_redeemed_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('order__is_confirmed') }} AND NOT {{ Dimension('order__is_cancelled') }}"
+
+  - name: shipping_subsidy
+    label: Shipping subsidy
+    description: "What the platform paid towards delivery of settled orders, in US dollars. The same money as free-shipping vouchers, so never add the two."
+    type: simple
+    type_params: {measure: {name: shipping_rebate_usd, fill_nulls_with: 0}}
+
+  - name: carrier_cost
+    label: Carrier cost
+    description: "What carriers charged for settled orders, in US dollars. Refused and lost parcels are not in it: see delivery_cost."
+    type: simple
+    type_params: {measure: carrier_cost_usd}
+
+  - name: shipping_paid_by_buyers
+    label: Shipping paid by buyers
+    description: "What buyers paid for delivery of settled orders, in US dollars."
+    type: simple
+    type_params: {measure: shipping_paid_by_buyers_usd}
+
+  - name: shipping_subsidy_share
+    label: Platform share of delivery cost
+    description: "Shipping subsidy divided by carrier cost, as a fraction."
+    type: ratio
+    type_params: {numerator: shipping_subsidy, denominator: carrier_cost}
+
+  # Payments. Cash on delivery is left out of rates: it never fails here, and is paid days later.
+  - name: checkouts
+    label: Checkouts
+    description: "Purchases started, paid or not. One checkout can become several orders."
+    type: simple
+    type_params: {measure: {name: checkout_count, fill_nulls_with: 0}}
+
+  - name: average_checkout_value
+    label: Average checkout value
+    description: "What buyers were to pay per checkout in US dollars, after vouchers and coins and with shipping, paid or not."
+    type: derived
+    type_params:
+      expr: checkout_value / nullif(checkouts, 0)
+      metrics:
+        - name: checkout_value
+        - name: checkouts
+
+  - name: checkout_value
+    label: Checkout value
+    description: "What buyers were to pay at checkout in US dollars, paid or not. Not GMV."
+    type: simple
+    type_params: {measure: checkout_amount_usd}
+
+  - name: prepaid_checkouts
+    label: Prepaid checkouts
+    description: "Checkouts with any way to pay except cash on delivery. The base of the paid rate."
+    type: simple
+    type_params: {measure: checkout_count}
+    filter: "{{ Dimension('checkout__payment_method_type') }} <> 'cod'"
+
+  - name: paid_prepaid_checkouts
+    label: Prepaid checkouts paid
+    description: "Prepaid checkouts the buyer finished paying."
+    type: simple
+    type_params: {measure: {name: checkout_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('checkout__payment_method_type') }} <> 'cod' AND {{ Dimension('checkout__is_paid') }}"
+
+  - name: checkout_paid_rate
+    label: Checkout paid rate
+    description: "Share of prepaid checkouts that were paid in the end, as a fraction. Cash on delivery is left out."
+    type: ratio
+    type_params: {numerator: paid_prepaid_checkouts, denominator: prepaid_checkouts}
+
+  - name: checkouts_with_failed_payment
+    label: Checkouts with a failed payment
+    description: "Checkouts where at least one attempt to pay failed."
+    type: simple
+    type_params: {measure: checkout_count}
+    filter: "{{ Dimension('checkout__has_failed_payment') }}"
+
+  - name: recovered_checkouts
+    label: Recovered checkouts
+    description: "Checkouts paid after a failed attempt."
+    type: simple
+    type_params: {measure: {name: checkout_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('checkout__has_failed_payment') }} AND {{ Dimension('checkout__is_paid') }}"
+
+  - name: payment_recovery_rate
+    label: Payment recovery rate
+    description: "Share of checkouts with a failed payment that were paid in the end, as a fraction."
+    type: ratio
+    type_params: {numerator: recovered_checkouts, denominator: checkouts_with_failed_payment}
+
+  - name: payment_attempts
+    label: Payment attempts
+    description: "Attempts to pay with any method except cash on delivery. A buyer who tries again counts again."
+    type: simple
+    type_params: {measure: payment_attempt_count}
+    filter: "{{ Dimension('payment__payment_method_type') }} <> 'cod'"
+
+  - name: failed_payments
+    label: Failed payments
+    description: "Attempts to pay that failed. Not lost sales: most buyers try again. Attempts that expired are not failures."
+    type: simple
+    type_params: {measure: {name: payment_attempt_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('payment__payment_status') }} = 'failed'"
+
+  - name: payment_failure_rate
+    label: Payment failure rate
+    description: "Failed payments divided by all attempts to pay, as a fraction. Cash on delivery is left out. For the reasons, use failed_payments by payment__failure_reason."
+    type: ratio
+    type_params: {numerator: failed_payments, denominator: payment_attempts}
+
+  # Money given back, and money leaving wallets
+  - name: refunds
+    label: Refunds
+    description: "Refunds paid to buyers, by the day they were started. Cancelled cash on delivery orders have none, so this is not a count of cancellations."
+    type: simple
+    type_params: {measure: {name: refund_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('refund__refund_status') }} = 'completed'"
+
+  - name: refund_amount
+    label: Refund amount
+    description: "Money paid back to buyers in US dollars, shipping included. About half is for cancellations before delivery: split by refund__refund_reason. Do not divide it by GMV."
+    type: simple
+    type_params: {measure: {name: refund_amount_paid_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('refund__refund_status') }} = 'completed'"
+
+  - name: seller_withdrawals
+    label: Seller withdrawals
+    description: "Transfers from sellers' wallets to their banks, whether they worked or not."
+    type: simple
+    type_params: {measure: withdrawal_count}
+
+  - name: failed_withdrawals
+    label: Failed withdrawals
+    description: "Transfers to a bank that failed. The money goes back to the wallet."
+    type: simple
+    type_params: {measure: {name: withdrawal_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('withdrawal__withdrawal_status') }} = 'failed'"
+
+  - name: withdrawal_failure_rate
+    label: Withdrawal failure rate
+    description: "Failed withdrawals divided by all withdrawals, as a fraction. Those of the last days are still processing."
+    type: ratio
+    type_params: {numerator: failed_withdrawals, denominator: seller_withdrawals}
+
+  - name: average_hours_to_withdraw
+    label: Average hours to withdraw
+    description: "Hours from the request until the money reached the bank, completed withdrawals only."
+    type: simple
+    type_params: {measure: withdrawal_average_hours}

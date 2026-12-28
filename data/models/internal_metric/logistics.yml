@@ -1,0 +1,254 @@
+version: 2
+
+semantic_models:
+  - name: parcels
+    description: "Parcels, counted on the day the seller arranged shipment."
+    model: ref('fct_shipments')
+    defaults: {agg_time_dimension: ship_date}
+    entities:
+      - {name: parcel, type: primary, expr: shipment_id}
+      - {name: order, type: foreign, expr: order_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: buyer, type: foreign, expr: user_id}
+      - {name: fulfilment_centre, type: foreign, expr: fulfilment_centre_id}
+      - {name: delivery_service, type: foreign, expr: logistics_channel_id}
+      - {name: calendar_day, type: foreign, expr: ship_date}
+    dimensions:
+      - {name: ship_date, type: time, type_params: {time_granularity: day}}
+      - {name: shipment_status, type: categorical}
+      - {name: is_delivered, type: categorical}
+      - {name: is_delivery_failed, type: categorical}
+      - {name: is_on_time, type: categorical}
+      - {name: is_cod, type: categorical}
+      - {name: handover_method, type: categorical}
+    measures:
+      - {name: parcel_count, agg: count, expr: shipment_id}
+      - {name: parcel_cost_usd, agg: sum, expr: shipping_cost_usd}
+      - {name: parcel_average_days, agg: average, expr: days_in_transit}
+      - {name: parcel_median_days, agg: median, expr: days_in_transit}
+
+  - name: returns
+    description: "Return and refund requests, counted on the day of the request."
+    model: ref('fct_returns')
+    defaults: {agg_time_dimension: request_date}
+    entities:
+      - {name: return_request, type: primary, expr: return_id}
+      - {name: order, type: foreign, expr: order_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: buyer, type: foreign, expr: user_id}
+      - {name: calendar_day, type: foreign, expr: request_date}
+    dimensions:
+      - {name: request_date, type: time, type_params: {time_granularity: day}}
+      - {name: return_type, type: categorical}
+      - {name: return_reason, type: categorical}
+      - {name: return_status, type: categorical}
+      - {name: is_disputed, type: categorical}
+      - {name: is_refunded, type: categorical}
+    measures:
+      - {name: return_count, agg: count, expr: return_id}
+      - {name: return_amount_usd, agg: sum, expr: refund_amount_usd}
+      - {name: return_average_hours, agg: average, expr: hours_to_resolve}
+
+  - name: delivery_services
+    description: "The delivery services buyers choose from."
+    model: ref('dim_logistics_channels')
+    entities:
+      - {name: delivery_service, type: primary, expr: logistics_channel_id}
+    dimensions:
+      - {name: carrier_name, type: categorical}
+      - {name: service_level, type: categorical}
+
+  - name: fulfilment_centres
+    description: "The marketplace's own warehouses."
+    model: ref('dim_fulfilment_centres')
+    entities:
+      - {name: fulfilment_centre, type: primary, expr: fulfilment_centre_id}
+    dimensions:
+      - {name: fulfilment_centre_name, type: categorical}
+
+metrics:
+  # Delivery
+  - name: parcels
+    label: Parcels
+    description: "Parcels by the day the seller arranged shipment."
+    type: simple
+    type_params: {measure: parcel_count}
+
+  - name: delivered_parcels
+    label: Delivered parcels
+    description: "Parcels that reached the buyer."
+    type: simple
+    type_params: {measure: parcel_count}
+    filter: "{{ Dimension('parcel__is_delivered') }}"
+
+  - name: failed_deliveries
+    label: Failed deliveries
+    description: "Parcels that did not reach the buyer and go back to the seller. Lost parcels are not included."
+    type: simple
+    type_params: {measure: {name: parcel_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('parcel__is_delivery_failed') }}"
+
+  - name: failed_delivery_rate
+    label: Failed delivery rate
+    description: "Failed deliveries divided by all parcels, as a fraction. The last ten days look too low, because many parcels are still on their way. Cash on delivery causes nearly all of it: compare within parcel__is_cod."
+    type: ratio
+    type_params: {numerator: failed_deliveries, denominator: parcels}
+
+  - name: lost_parcels
+    label: Lost parcels
+    description: "Parcels the carrier lost."
+    type: simple
+    type_params: {measure: {name: parcel_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('parcel__shipment_status') }} = 'lost'"
+
+  - name: cod_parcels
+    label: Cash on delivery parcels
+    description: "Parcels the buyer pays for at the door."
+    type: simple
+    type_params: {measure: parcel_count}
+    filter: "{{ Dimension('parcel__is_cod') }}"
+
+  - name: failed_cod_deliveries
+    label: Refused cash on delivery parcels
+    description: "Cash on delivery parcels that did not reach the buyer."
+    type: simple
+    type_params: {measure: {name: parcel_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('parcel__is_cod') }} AND {{ Dimension('parcel__is_delivery_failed') }}"
+
+  - name: cod_refusal_rate
+    label: Cash on delivery refusal rate
+    description: "Refused cash on delivery parcels divided by all of them, as a fraction. The last ten days look too low."
+    type: ratio
+    type_params: {numerator: failed_cod_deliveries, denominator: cod_parcels}
+
+  - name: on_time_deliveries
+    label: On-time deliveries
+    description: "Parcels delivered within the slowest delivery their service promises."
+    type: simple
+    type_params: {measure: {name: parcel_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('parcel__is_on_time') }}"
+
+  - name: on_time_delivery_rate
+    label: On-time delivery rate
+    description: "On-time deliveries divided by delivered parcels, as a fraction. Promises differ by market and service level, so compare within one of each."
+    type: ratio
+    type_params: {numerator: on_time_deliveries, denominator: delivered_parcels}
+
+  - name: average_days_in_transit
+    label: Average days in transit
+    description: "Days from pick-up to delivery, delivered parcels only. The last ten days cover only the fast parcels."
+    type: simple
+    type_params: {measure: parcel_average_days}
+
+  - name: median_days_in_transit
+    label: Median days in transit
+    description: "Half of the delivered parcels took this many days or fewer from pick-up to delivery."
+    type: simple
+    type_params: {measure: parcel_median_days}
+
+  - name: delivery_cost
+    label: Delivery cost
+    description: "What carriers charge for every parcel sent, in US dollars, refused and lost ones included."
+    type: simple
+    type_params: {measure: parcel_cost_usd}
+
+  - name: delivery_cost_per_parcel
+    label: Delivery cost per parcel
+    description: "Delivery cost divided by parcels, in US dollars."
+    type: ratio
+    type_params: {numerator: delivery_cost, denominator: parcels}
+
+  - name: failed_delivery_cost
+    label: Cost of failed deliveries
+    description: "What carriers charge for parcels that did not reach the buyer, in US dollars."
+    type: simple
+    type_params: {measure: {name: parcel_cost_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('parcel__is_delivery_failed') }}"
+
+  # Returns
+  - name: return_requests
+    label: Return requests
+    description: "Requests to return goods or get money back, by the day of the request. They are about orders of earlier weeks, so do not divide them by the orders of the same days: use unit_return_rate."
+    type: simple
+    type_params: {measure: {name: return_count, fill_nulls_with: 0}}
+
+  - name: refunded_returns
+    label: Refunded returns
+    description: "Return requests that ended in a refund."
+    type: simple
+    type_params: {measure: {name: return_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('return_request__is_refunded') }}"
+
+  - name: return_acceptance_rate
+    label: Return acceptance rate
+    description: "Refunded returns divided by return requests, as a fraction. Requests of the last two weeks can still be open."
+    type: ratio
+    type_params: {numerator: refunded_returns, denominator: return_requests}
+
+  - name: return_refund_amount
+    label: Refunds for returns
+    description: "Value of the refunds on return requests, in US dollars."
+    type: simple
+    type_params: {measure: {name: return_amount_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('return_request__is_refunded') }}"
+
+  - name: disputed_returns
+    label: Disputed returns
+    description: "Return requests the seller contested."
+    type: simple
+    type_params: {measure: {name: return_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('return_request__is_disputed') }}"
+
+  - name: return_dispute_rate
+    label: Return dispute rate
+    description: "Disputed returns divided by return requests, as a fraction."
+    type: ratio
+    type_params: {numerator: disputed_returns, denominator: return_requests}
+
+  - name: decided_disputes
+    label: Decided disputes
+    description: "Disputed returns with an outcome: refunded or rejected."
+    type: simple
+    type_params: {measure: return_count}
+    filter: "{{ Dimension('return_request__is_disputed') }} AND {{ Dimension('return_request__return_status') }} IN ('refunded', 'rejected')"
+
+  - name: disputes_won_by_buyers
+    label: Disputes won by buyers
+    description: "Disputed returns that ended in a refund."
+    type: simple
+    type_params: {measure: {name: return_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('return_request__is_disputed') }} AND {{ Dimension('return_request__return_status') }} = 'refunded'"
+
+  - name: buyer_win_rate
+    label: Buyer win rate
+    description: "Disputes won by buyers divided by decided disputes, as a fraction."
+    type: ratio
+    type_params: {numerator: disputes_won_by_buyers, denominator: decided_disputes}
+
+  - name: average_hours_to_resolve_return
+    label: Average hours to resolve a return
+    description: "Hours from the request to its outcome, resolved requests only. Goods sent back take about three times as long as a refund only: split by return_request__return_type."
+    type: simple
+    type_params: {measure: return_average_hours}
+
+  - name: units_delivered
+    label: Units delivered
+    description: "Pieces on orders that were delivered, by the day of the order. Orders cancelled after a full return are included. The base of the unit return rate."
+    type: simple
+    type_params: {measure: line_units}
+    filter: "{{ Dimension('order__is_delivered') }}"
+
+  - name: units_refunded
+    label: Units refunded
+    description: "Pieces refunded on orders that were delivered, by the day of the order, whether or not the goods came back."
+    type: simple
+    type_params: {measure: {name: line_returned_units, fill_nulls_with: 0}}
+    filter: "{{ Dimension('order__is_delivered') }}"
+
+  - name: unit_return_rate
+    label: Return rate
+    description: "Units refunded divided by units delivered, as a fraction, by the day of the order. The first choice for return rates, also by product and category. The last month looks too low, because requests come about a week after the order."
+    type: ratio
+    type_params: {numerator: units_refunded, denominator: units_delivered}

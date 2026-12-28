@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: fct_inventory_movements
+    description: "The stock ledger: one row for every change of a variant's stock in one place. Rows are only ever added. movement_date is in the time zone of the shop's market, or the UTC day while the variant is missing from dim_variants."
+    config:
+      meta:
+        hidden_columns:
+          _refreshed_at: "Only for loading."
+    columns:
+      - name: movement_id
+        data_type: bigint
+        description: "Primary key."
+      - name: variant_id
+        data_type: bigint
+        description: "Variant whose stock changed."
+      - name: product_id
+        data_type: bigint
+        description: "Product the variant belongs to. Null while the variant is missing from dim_variants."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop that lists the product. Null while the variant is missing from dim_variants."
+      - name: fulfilment_centre_id
+        data_type: bigint
+        description: "Fulfilment centre where it changed. Null for the seller's own stock."
+      - name: movement_type
+        data_type: varchar
+        description: "restock, sale, cancellation (stock released by a cancelled order), return or adjustment."
+      - name: quantity
+        data_type: int
+        description: "Units added (positive) or removed (negative)."
+      - name: order_item_id
+        data_type: bigint
+        description: "Order line behind a sale, cancellation or return. Null for the other types."
+      - name: movement_date
+        data_type: date
+        description: "Calendar day the movement was recorded."
+      - name: moved_at
+        data_type: datetime
+        description: "When the movement was recorded."

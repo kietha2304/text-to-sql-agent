@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: fct_product_price_changes
+    description: "One row for every change of a variant's selling price, with its product, shop and market. The first price of a variant is a row too, with direction initial. Rows are only ever added. Prices are in the market's currency. change_date is in the market's time zone."
+    columns:
+      - name: price_change_id
+        data_type: bigint
+        description: "Primary key."
+      - name: variant_id
+        data_type: bigint
+        description: "Variant whose price changed."
+      - name: product_id
+        data_type: bigint
+        description: "Product the variant belongs to."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop that lists the product."
+      - name: market_code
+        data_type: varchar
+        description: "Market that shop sells in."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of the prices."
+      - name: change_reason
+        data_type: varchar
+        description: "initial, seller_update, shop_promotion or campaign."
+      - name: old_price
+        data_type: decimal(14, 2)
+        description: "Price before. Null for the first price."
+      - name: new_price
+        data_type: decimal(14, 2)
+        description: "Price after."
+      - name: price_change
+        data_type: decimal(15, 2)
+        description: "new_price minus old_price: negative for a cut. Null for the first price."
+      - name: price_change_percent
+        data_type: decimal(22, 2)
+        description: "The change as a percentage of the old price, to two decimals (-10.00 = a cut of 10%). Null for the first price."
+      - name: direction
+        data_type: varchar
+        description: "initial for the first price, increase, decrease, or unchanged when the price was set to the same value."
+      - name: change_date
+        data_type: date
+        description: "Calendar day the price changed."
+      - name: changed_at
+        data_type: datetime
+        description: "When the price changed."

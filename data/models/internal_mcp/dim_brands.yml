@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: dim_brands
+    description: "One row per brand that products can be listed under, with how widely it is carried."
+    columns:
+      - name: brand_id
+        data_type: bigint
+        description: "Primary key."
+      - name: brand_name
+        data_type: varchar
+        description: "Brand name as printed on the product."
+      - name: is_authorised
+        data_type: boolean
+        description: "True when the brand owner has an official store in the mall. Listings of the brand by other shops are then checked for counterfeits."
+      - name: is_active
+        data_type: boolean
+        description: "False once the brand can no longer be chosen for a listing."
+      - name: products
+        data_type: bigint
+        description: "Listings of the brand in any status, over all markets. 0 when none."
+      - name: active_products
+        data_type: bigint
+        description: "Of those, listings on sale now."
+      - name: shops
+        data_type: bigint
+        description: "Different shops with at least one listing of the brand on sale now."

@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: fct_voucher_claims
+    description: "One row per voucher saved to a user's wallet. It is then used on an order or left to expire. The market is the one the voucher is valid in, and claim_date is in its time zone."
+    columns:
+      - name: voucher_claim_id
+        data_type: bigint
+        description: "Primary key."
+      - name: voucher_id
+        data_type: bigint
+        description: "Voucher claimed."
+      - name: user_id
+        data_type: bigint
+        description: "User who claimed it."
+      - name: market_code
+        data_type: varchar
+        description: "Market the voucher is valid in."
+      - name: issuer_type
+        data_type: varchar
+        description: "platform or shop: who issued the voucher and pays for the discount."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop that issued the voucher. Null for a platform voucher."
+      - name: voucher_type
+        data_type: varchar
+        description: "fixed_amount off, percentage off, or free_shipping."
+      - name: claim_status
+        data_type: varchar
+        description: "claimed, used on an order, or expired unused."
+      - name: is_used
+        data_type: boolean
+        description: "True when the voucher was used on an order."
+      - name: is_expired
+        data_type: boolean
+        description: "True when the voucher expired unused."
+      - name: claim_date
+        data_type: date
+        description: "Calendar day the user claimed the voucher."
+      - name: claimed_at
+        data_type: datetime
+        description: "When the user claimed the voucher."
+      - name: used_at
+        data_type: datetime
+        description: "When it was used. Null until then."
+      - name: days_to_use
+        data_type: double
+        description: "Days from claim to use, to one decimal. Null for a voucher not used."

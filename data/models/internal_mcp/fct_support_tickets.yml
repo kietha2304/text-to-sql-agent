@@ -1,0 +1,60 @@
+version: 2
+
+models:
+  - name: fct_support_tickets
+    description: "One row per request for help a buyer or seller sent to the marketplace's own support team. The market is that of the account that asked, and open_date is in that market's time zone."
+    columns:
+      - name: ticket_id
+        data_type: bigint
+        description: "Primary key."
+      - name: requester_type
+        data_type: varchar
+        description: "buyer or seller."
+      - name: user_id
+        data_type: bigint
+        description: "Account that asked."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop concerned: the asker's own shop for a seller, the shop complained about for a buyer. Null when no shop is involved."
+      - name: order_id
+        data_type: bigint
+        description: "Order the ticket is about. Null for general questions."
+      - name: market_code
+        data_type: varchar
+        description: "Market of the account that asked."
+      - name: ticket_category
+        data_type: varchar
+        description: "delivery, payment, refund, account, product, seller_dispute, payout or other."
+      - name: priority
+        data_type: varchar
+        description: "low, normal, high or urgent."
+      - name: contact_channel
+        data_type: varchar
+        description: "How the request came in: chat, email or phone."
+      - name: ticket_status
+        data_type: varchar
+        description: "open, pending (waiting for the asker), resolved or closed."
+      - name: is_resolved
+        data_type: boolean
+        description: "True when the status is resolved or closed."
+      - name: satisfaction_score
+        data_type: int
+        description: "The asker's rating of the help, 1 to 5. Null if not given."
+      - name: open_date
+        data_type: date
+        description: "Calendar day the ticket was opened."
+      - name: opened_at
+        data_type: datetime
+        description: "When the ticket was opened."
+      - name: first_response_at
+        data_type: datetime
+        description: "When an agent first answered. Null until then."
+      - name: resolved_at
+        data_type: datetime
+        description: "When the ticket was resolved. Null until then."
+      - name: hours_to_first_response
+        data_type: double
+        description: "Hours from opening to the first answer of an agent, to two decimals. Null until answered."
+      - name: hours_to_resolution
+        data_type: double
+        description: "Hours from opening to resolution, to two decimals. Null until resolved."

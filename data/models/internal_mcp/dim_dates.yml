@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  - name: dim_dates
+    description: "One row per calendar day, from 1 January 2022 to 60 days after the day the table was built, with the sale days a marketplace plans its year around."
+    # The calendar dbt asks for before it accepts metrics.
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        data_type: date
+        granularity: day
+        description: "The day. Primary key."
+      - name: year
+        data_type: int
+        description: "Calendar year."
+      - name: quarter
+        data_type: int
+        description: "Quarter of the year, 1 to 4."
+      - name: quarter_name
+        data_type: varchar
+        description: "Year and quarter, for example 2026-Q4. The same format as the quarter of penalty points."
+      - name: month
+        data_type: int
+        description: "Month of the year, 1 to 12."
+      - name: month_name
+        data_type: varchar
+        description: "Name of the month in English."
+      - name: month_start
+        data_type: date
+        description: "First day of the month the day falls in."
+      - name: week_start
+        data_type: date
+        description: "Monday of the week the day falls in."
+      - name: day_of_week
+        data_type: int
+        description: "Day of the week, 1 (Monday) to 7 (Sunday)."
+      - name: day_name
+        data_type: varchar
+        description: "Name of the weekday in English."
+      - name: is_weekend
+        data_type: boolean
+        description: "True for Saturday and Sunday."
+      - name: is_double_day
+        data_type: boolean
+        description: "True when the day of the month equals the number of the month (1.1, 2.2 and so on to 12.12), the days of the largest sales."
+      - name: is_payday_period
+        data_type: boolean
+        description: "True on the 15th and from the 25th to the end of the month, when salaries are paid in most of the markets."

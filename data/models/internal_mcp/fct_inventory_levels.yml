@@ -1,0 +1,39 @@
+version: 2
+
+models:
+  - name: fct_inventory_levels
+    description: "One row per variant and place: the stock on hand now, in the seller's own stock or in a fulfilment centre. A variant kept in several places has several rows: add them up for the variant's stock. This is the position now, not a history: the changes are in fct_inventory_movements."
+    columns:
+      - name: inventory_level_id
+        data_type: bigint
+        description: "Primary key."
+      - name: variant_id
+        data_type: bigint
+        description: "Variant the stock is of."
+      - name: product_id
+        data_type: bigint
+        description: "Product the variant belongs to. Null while the variant is missing from dim_variants."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop that lists the product. Null while the variant is missing from dim_variants."
+      - name: fulfilment_centre_id
+        data_type: bigint
+        description: "Fulfilment centre holding the stock. Null when the seller holds it."
+      - name: held_by
+        data_type: varchar
+        description: "seller when the seller holds the stock, fulfilment_centre when the marketplace does."
+      - name: quantity_on_hand
+        data_type: int
+        description: "Units available to sell now."
+      - name: reorder_point
+        data_type: int
+        description: "Level at or below which the seller centre warns that stock is running low."
+      - name: stock_status
+        data_type: varchar
+        description: "out_of_stock when no unit is left, low_stock when the quantity is at or below the reorder point, in_stock otherwise."
+      - name: stock_value_at_price
+        data_type: decimal(25, 2)
+        description: "Units on hand times the variant's current selling price, in the currency of the shop's market. A sales value, not a cost: the platform does not know what the goods cost the seller. Null while the variant is missing from dim_variants."
+      - name: updated_at
+        data_type: datetime
+        description: "When the level last changed."

@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: fct_order_status_changes
+    description: "One row for every change of an order's status, with the order's buyer, shop and market. Rows are only ever added. change_date is in the market's time zone."
+    config:
+      meta:
+        hidden_columns:
+          _refreshed_at: "Only for loading."
+    columns:
+      - name: status_change_id
+        data_type: bigint
+        description: "Primary key."
+      - name: order_id
+        data_type: bigint
+        description: "Order whose status changed."
+      - name: user_id
+        data_type: bigint
+        description: "The buyer of the order."
+      - name: shop_id
+        data_type: bigint
+        description: "The shop that sold the order."
+      - name: market_code
+        data_type: varchar
+        description: "Market the order was placed in."
+      - name: from_status
+        data_type: varchar
+        description: "Status before. Null for the row written when the order was placed."
+      - name: to_status
+        data_type: varchar
+        description: "Status after: unpaid, to_ship, shipped, delivered, completed or cancelled."
+      - name: change_date
+        data_type: date
+        description: "Calendar day the status changed."
+      - name: changed_at
+        data_type: datetime
+        description: "When the status changed."
+      - name: hours_since_previous_status
+        data_type: double
+        description: "Hours the order spent in the status before, to one decimal. Null for the order's first row."

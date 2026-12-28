@@ -1,0 +1,275 @@
+version: 2
+
+semantic_models:
+  - name: shops
+    description: "Shops as they are now, counted on the day they joined."
+    model: ref('dim_shops')
+    defaults: {agg_time_dimension: joined_date}
+    entities:
+      - {name: shop, type: primary, expr: shop_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: calendar_day, type: foreign, expr: joined_date}
+    dimensions:
+      - {name: joined_date, type: time, type_params: {time_granularity: day}}
+      - {name: shop_name, type: categorical}
+      - {name: shop_type, type: categorical}
+      - {name: shop_status, type: categorical}
+      - {name: is_cross_border, type: categorical}
+      - {name: ships_from_country, type: categorical}
+      - {name: fulfilment_type, type: categorical}
+      - {name: in_free_shipping_programme, type: categorical}
+      - {name: in_cashback_programme, type: categorical}
+    measures:
+      - {name: shop_count, agg: count, expr: shop_id}
+
+  - name: chats
+    description: "Chats between buyers and shops, counted on the day they started."
+    model: ref('fct_chats')
+    defaults: {agg_time_dimension: chat_date}
+    entities:
+      - {name: chat, type: primary, expr: conversation_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: buyer, type: foreign, expr: user_id}
+      - {name: calendar_day, type: foreign, expr: chat_date}
+    dimensions:
+      - {name: chat_date, type: time, type_params: {time_granularity: day}}
+      - {name: is_pre_sale, type: categorical}
+      - {name: is_answered, type: categorical}
+      - {name: is_answered_in_time, type: categorical}
+      - {name: is_auto_replied, type: categorical}
+    measures:
+      - {name: chat_count, agg: count, expr: conversation_id}
+      - {name: chat_median_minutes, agg: median, expr: first_response_minutes}
+
+  - name: penalties
+    description: "Penalties for breaking the rules, counted on the day they were given."
+    model: ref('fct_penalty_points')
+    defaults: {agg_time_dimension: issue_date}
+    entities:
+      - {name: penalty, type: primary, expr: penalty_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: calendar_day, type: foreign, expr: issue_date}
+    dimensions:
+      - {name: issue_date, type: time, type_params: {time_granularity: day}}
+      - {name: violation_type, type: categorical}
+    measures:
+      - {name: penalty_count, agg: count, expr: penalty_id}
+      - {name: penalty_point_sum, agg: sum, expr: points}
+      - {name: penalised_shop_count, agg: count_distinct, expr: shop_id}
+
+  - name: shop_status_changes
+    description: "Changes of a shop's status, counted on the day of the change."
+    model: ref('fct_shop_status_changes')
+    defaults: {agg_time_dimension: change_date}
+    entities:
+      - {name: shop_status_change, type: primary, expr: status_change_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: calendar_day, type: foreign, expr: change_date}
+    dimensions:
+      - {name: change_date, type: time, type_params: {time_granularity: day}}
+      - {name: from_status, type: categorical}
+      - {name: to_status, type: categorical}
+      - {name: reason, type: categorical}
+      - {name: changed_by, type: categorical}
+    measures:
+      - {name: shop_status_change_count, agg: count, expr: status_change_id}
+
+  - name: listing_status_changes
+    description: "Changes of a listing's status, counted on the day of the change."
+    model: ref('fct_listing_status_changes')
+    defaults: {agg_time_dimension: change_date}
+    entities:
+      - {name: listing_status_change, type: primary, expr: status_change_id}
+      - {name: product, type: foreign, expr: product_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: calendar_day, type: foreign, expr: change_date}
+    dimensions:
+      - {name: change_date, type: time, type_params: {time_granularity: day}}
+      - {name: from_status, type: categorical}
+      - {name: to_status, type: categorical}
+      - {name: reason, type: categorical}
+    measures:
+      - {name: listing_status_change_count, agg: count, expr: status_change_id}
+
+  - name: shop_follows
+    description: "Users following a shop, counted on the day they started."
+    model: ref('fct_shop_follows')
+    defaults: {agg_time_dimension: follow_date}
+    entities:
+      - {name: shop_follow, type: primary, expr: follow_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: buyer, type: foreign, expr: user_id}
+      - {name: calendar_day, type: foreign, expr: follow_date}
+    dimensions:
+      - {name: follow_date, type: time, type_params: {time_granularity: day}}
+      - {name: is_active, type: categorical}
+    measures:
+      - {name: follow_count, agg: count, expr: follow_id}
+
+metrics:
+  # Shops
+  - name: new_shops
+    label: New shops
+    description: "Shops by the day they were opened, whether or not they passed verification."
+    type: simple
+    type_params: {measure: {name: shop_count, fill_nulls_with: 0}}
+
+  - name: active_shops
+    label: Active shops now
+    description: "Shops allowed to sell now, whether or not they do. There is no history: metric_time is the day they joined, so never use it for a trend. For shops that sell, use selling_shops."
+    type: simple
+    type_params: {measure: {name: shop_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('shop__shop_status') }} = 'active'"
+
+  - name: selling_shops
+    label: Selling shops
+    description: "Different shops with an order that was confirmed and not cancelled. Never add it up over months."
+    type: simple
+    type_params: {measure: distinct_selling_shops}
+    filter: "{{ Dimension('order__is_confirmed') }} AND NOT {{ Dimension('order__is_cancelled') }}"
+
+  - name: gmv_per_selling_shop
+    label: GMV per selling shop
+    description: "GMV divided by selling shops in the same period, in US dollars. A few large shops pull it up."
+    type: ratio
+    type_params: {numerator: gmv, denominator: selling_shops}
+
+  - name: orders_per_selling_shop
+    label: Orders per selling shop
+    description: "Orders divided by selling shops in the same period."
+    type: ratio
+    type_params: {numerator: orders, denominator: selling_shops}
+
+  # Service. By shop type, use shop__shop_type, which is the type the shop has now.
+  - name: shipped_orders
+    label: Shipped orders
+    description: "Confirmed orders the carrier picked up, by the day of the order. The base of the late shipment rate."
+    type: simple
+    type_params: {measure: order_count}
+    filter: "{{ Dimension('order__is_confirmed') }} AND {{ Dimension('order__is_shipped') }}"
+
+  - name: late_shipments
+    label: Late shipments
+    description: "Shipped orders the seller handed over after the deadline, by the day of the order."
+    type: simple
+    type_params: {measure: {name: order_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('order__is_confirmed') }} AND {{ Dimension('order__is_shipped') }} AND {{ Dimension('order__is_late_shipment') }}"
+
+  - name: late_shipment_rate
+    label: Late shipment rate
+    description: "Late shipments divided by shipped orders, as a fraction. A shop needs under 10% for the preferred badge."
+    type: ratio
+    type_params: {numerator: late_shipments, denominator: shipped_orders}
+
+  - name: average_hours_to_ship
+    label: Average hours to ship
+    description: "Hours from the order until the carrier picked it up, over orders picked up. Pre-orders take about four times as long by design."
+    type: simple
+    type_params: {measure: average_hours_to_ship}
+    filter: "{{ Dimension('order__is_confirmed') }}"
+
+  - name: seller_cancelled_orders
+    label: Orders cancelled by the seller
+    description: "Confirmed orders the seller did not fulfil."
+    type: simple
+    type_params: {measure: {name: order_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('order__is_confirmed') }} AND {{ Dimension('order__is_cancelled') }} AND {{ Dimension('order__cancelled_by') }} = 'seller'"
+
+  - name: non_fulfilment_rate
+    label: Non-fulfilment rate
+    description: "Orders cancelled by the seller divided by confirmed orders, as a fraction. A shop needs under 5% for the preferred badge."
+    type: ratio
+    type_params: {numerator: seller_cancelled_orders, denominator: confirmed_orders}
+
+  - name: chats
+    label: Chats
+    description: "Chats buyers started with shops. Leave out the newest three days: they are not complete."
+    type: simple
+    type_params: {measure: chat_count}
+
+  - name: chats_answered_in_time
+    label: Chats answered in time
+    description: "Chats a person in the shop answered within 12 hours. Automatic replies do not count."
+    type: simple
+    type_params: {measure: {name: chat_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('chat__is_answered_in_time') }}"
+
+  - name: chat_response_rate
+    label: Chat response rate
+    description: "Chats answered in time divided by all chats, unanswered ones included, as a fraction. A shop needs 80% for the preferred badge."
+    type: ratio
+    type_params: {numerator: chats_answered_in_time, denominator: chats}
+
+  - name: median_chat_response_minutes
+    label: Median chat response minutes
+    description: "Half of the answered chats got their first answer within this many minutes. Unanswered chats are not in it, so show the response rate next to it."
+    type: simple
+    type_params: {measure: chat_median_minutes}
+
+  - name: new_followers
+    label: New followers
+    description: "Times a user started to follow a shop, including follows undone later."
+    type: simple
+    type_params: {measure: {name: follow_count, fill_nulls_with: 0}}
+
+  # Rules
+  - name: penalties
+    label: Penalties
+    description: "Penalties given to shops. Only about a third of late shipments get one."
+    type: simple
+    type_params: {measure: {name: penalty_count, fill_nulls_with: 0}}
+
+  - name: penalty_points
+    label: Penalty points
+    description: "Points given to shops for breaking the rules. They count within a calendar quarter: watch from 3, warned from 6, restricted from 12."
+    type: simple
+    type_params: {measure: {name: penalty_point_sum, fill_nulls_with: 0}}
+
+  - name: penalised_shops
+    label: Penalised shops
+    description: "Different shops that got a penalty. Never add it up over months."
+    type: simple
+    type_params: {measure: penalised_shop_count}
+
+  - name: penalty_points_per_1000_orders
+    label: Penalty points per 1,000 orders
+    description: "Penalty points for every 1,000 confirmed orders of the same period. Points grow with orders, so this is the fair way to compare shops."
+    type: derived
+    type_params:
+      expr: 1000.0 * penalty_points / nullif(confirmed_orders, 0)
+      metrics:
+        - name: penalty_points
+        - name: confirmed_orders
+
+  - name: suspended_shops
+    label: Shop suspensions
+    description: "Times a shop was suspended."
+    type: simple
+    type_params: {measure: {name: shop_status_change_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('shop_status_change__to_status') }} = 'suspended'"
+
+  - name: closed_shops
+    label: Shop closures
+    description: "Times a shop was closed, by the seller or by the platform: split it by shop_status_change__changed_by."
+    type: simple
+    type_params: {measure: {name: shop_status_change_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('shop_status_change__to_status') }} = 'closed'"
+
+  - name: approved_listings
+    label: Listings approved
+    description: "Product listings that passed review."
+    type: simple
+    type_params: {measure: {name: listing_status_change_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('listing_status_change__from_status') }} = 'pending_review' AND {{ Dimension('listing_status_change__to_status') }} = 'active'"
+
+  - name: banned_listings
+    label: Listings banned
+    description: "Product listings the platform banned. For the reasons, use listing_status_change__reason."
+    type: simple
+    type_params: {measure: {name: listing_status_change_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('listing_status_change__to_status') }} = 'banned'"

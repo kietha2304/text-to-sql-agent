@@ -1,0 +1,54 @@
+version: 2
+
+models:
+  - name: fct_chats
+    description: "One row per conversation between a buyer and a shop, with its message counts. The messages themselves are not kept. How fast a shop answers counts towards its standing. chat_date is in the time zone of the shop's market."
+    columns:
+      - name: conversation_id
+        data_type: bigint
+        description: "Primary key."
+      - name: user_id
+        data_type: bigint
+        description: "Buyer who started the chat."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop written to."
+      - name: market_code
+        data_type: varchar
+        description: "Market the shop sells in."
+      - name: order_id
+        data_type: bigint
+        description: "Order the chat is about. Null for a question before buying."
+      - name: is_pre_sale
+        data_type: boolean
+        description: "True when the chat is not about an order: a question before buying."
+      - name: buyer_messages
+        data_type: int
+        description: "Messages the buyer sent."
+      - name: shop_messages
+        data_type: int
+        description: "Messages a person at the shop sent. Zero when the shop never answered."
+      - name: is_answered
+        data_type: boolean
+        description: "True when a person at the shop sent at least one message. The shop's automatic reply does not count."
+      - name: is_auto_replied
+        data_type: boolean
+        description: "True when the shop's automatic reply answered first."
+      - name: first_response_seconds
+        data_type: int
+        description: "Seconds until a person at the shop first answered. Null when nobody did."
+      - name: first_response_minutes
+        data_type: double
+        description: "The same in minutes, to one decimal. Null when nobody answered."
+      - name: is_answered_in_time
+        data_type: boolean
+        description: "True when a person at the shop first answered within 12 hours, which is what the marketplace asks of a shop. False when nobody answered or the answer came later."
+      - name: chat_date
+        data_type: date
+        description: "Calendar day the buyer sent the first message."
+      - name: started_at
+        data_type: datetime
+        description: "When the buyer sent the first message."
+      - name: last_message_at
+        data_type: datetime
+        description: "When the last message was sent."

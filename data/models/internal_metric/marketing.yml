@@ -1,0 +1,406 @@
+version: 2
+
+semantic_models:
+  - name: voucher_uses
+    description: "Vouchers used on orders, counted on the day of the order."
+    model: ref('fct_voucher_uses')
+    defaults: {agg_time_dimension: order_date}
+    entities:
+      - {name: voucher_use, type: primary, expr: order_voucher_id}
+      - {name: order, type: foreign, expr: order_id}
+      - {name: voucher, type: foreign, expr: voucher_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: buyer, type: foreign, expr: user_id}
+      - {name: calendar_day, type: foreign, expr: order_date}
+    dimensions:
+      - {name: order_date, type: time, type_params: {time_granularity: day}}
+      - {name: funded_by, type: categorical}
+      - {name: voucher_type, type: categorical}
+      - {name: is_confirmed, type: categorical}
+      - {name: is_cancelled, type: categorical}
+    measures:
+      - {name: voucher_use_count, agg: count, expr: order_voucher_id}
+      - {name: voucher_order_count, agg: count_distinct, expr: order_id}
+      - {name: voucher_discount_usd, agg: sum, expr: discount_amount_usd}
+
+  - name: voucher_claims
+    description: "Vouchers saved by users, counted on the day they were claimed."
+    model: ref('fct_voucher_claims')
+    defaults: {agg_time_dimension: claim_date}
+    entities:
+      - {name: voucher_claim, type: primary, expr: voucher_claim_id}
+      - {name: voucher, type: foreign, expr: voucher_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: buyer, type: foreign, expr: user_id}
+      - {name: calendar_day, type: foreign, expr: claim_date}
+    dimensions:
+      - {name: claim_date, type: time, type_params: {time_granularity: day}}
+      - {name: issuer_type, type: categorical}
+      - {name: voucher_type, type: categorical}
+      - {name: claim_status, type: categorical}
+      - {name: is_used, type: categorical}
+    measures:
+      - {name: voucher_claim_count, agg: count, expr: voucher_claim_id}
+
+  - name: affiliate_conversions
+    description: "Order lines bought through an affiliate, counted on the day of the order."
+    model: ref('fct_affiliate_conversions')
+    defaults: {agg_time_dimension: order_date}
+    entities:
+      - {name: affiliate_conversion, type: primary, expr: affiliate_conversion_id}
+      - {name: affiliate, type: foreign, expr: affiliate_id}
+      - {name: order, type: foreign, expr: order_id}
+      - {name: product, type: foreign, expr: product_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: calendar_day, type: foreign, expr: order_date}
+    dimensions:
+      - {name: order_date, type: time, type_params: {time_granularity: day}}
+      - {name: conversion_status, type: categorical}
+    measures:
+      - {name: affiliate_conversion_count, agg: count, expr: affiliate_conversion_id}
+      - {name: affiliate_order_count, agg: count_distinct, expr: order_id}
+      - {name: affiliate_people, agg: count_distinct, expr: affiliate_id}
+      - {name: affiliate_sales_usd, agg: sum, expr: line_amount_usd}
+      - {name: affiliate_commission_usd, agg: sum, expr: commission_amount_usd}
+
+  - name: live_sessions
+    description: "Live streams, counted on the day they went live."
+    model: ref('fct_live_sessions')
+    defaults: {agg_time_dimension: session_date}
+    entities:
+      - {name: live_session, type: primary, expr: live_session_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: calendar_day, type: foreign, expr: session_date}
+    dimensions:
+      - {name: session_date, type: time, type_params: {time_granularity: day}}
+      - {name: has_sale, type: categorical, expr: orders > 0}
+    measures:
+      - {name: live_session_count, agg: count, expr: live_session_id}
+      - {name: live_viewer_count, agg: sum, expr: total_viewers}
+      - {name: live_order_count, agg: sum, expr: orders}
+      - {name: live_sales_usd, agg: sum, expr: sales_amount_usd}
+
+  - name: coin_changes
+    description: "Changes of users' loyalty coins, counted on the day of the change."
+    model: ref('fct_coin_transactions')
+    defaults: {agg_time_dimension: transaction_date}
+    entities:
+      - {name: coin_change, type: primary, expr: coin_transaction_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: buyer, type: foreign, expr: user_id}
+      - {name: calendar_day, type: foreign, expr: transaction_date}
+    dimensions:
+      - {name: transaction_date, type: time, type_params: {time_granularity: day}}
+      - {name: transaction_type, type: categorical}
+    measures:
+      - {name: coin_sum, agg: sum, expr: coins}
+      - {name: coin_sum_taken, agg: sum, expr: -coins}
+
+  - name: campaign_enrolments
+    description: "Variants that shops offered in a platform campaign, counted on the day they were enrolled."
+    model: ref('fct_campaign_enrolments')
+    defaults: {agg_time_dimension: enrolment_date}
+    entities:
+      - {name: campaign_enrolment, type: primary, expr: campaign_product_id}
+      - {name: platform_campaign, type: foreign, expr: campaign_id}
+      - {name: product, type: foreign, expr: product_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: calendar_day, type: foreign, expr: enrolment_date}
+    dimensions:
+      - {name: enrolment_date, type: time, type_params: {time_granularity: day}}
+      - {name: is_approved, type: categorical}
+    measures:
+      - {name: enrolment_count, agg: count, expr: campaign_product_id}
+      - {name: enrolled_shop_count, agg: count_distinct, expr: shop_id}
+      - {name: enrolment_average_discount, agg: average, expr: discount_rate}
+
+  - name: price_changes
+    description: "Changes of a variant's selling price, counted on the day of the change."
+    model: ref('fct_product_price_changes')
+    defaults: {agg_time_dimension: change_date}
+    entities:
+      - {name: price_change, type: primary, expr: price_change_id}
+      - {name: product, type: foreign, expr: product_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: calendar_day, type: foreign, expr: change_date}
+    dimensions:
+      - {name: change_date, type: time, type_params: {time_granularity: day}}
+      - {name: direction, type: categorical}
+      - {name: change_reason, type: categorical}
+    measures:
+      - {name: price_change_count, agg: count, expr: price_change_id}
+
+  - name: vouchers
+    description: "Vouchers and their terms."
+    model: ref('dim_vouchers')
+    entities:
+      - {name: voucher, type: primary, expr: voucher_id}
+    dimensions:
+      - {name: voucher_code, type: categorical}
+
+  - name: affiliates
+    description: "Affiliates as they are now."
+    model: ref('dim_affiliates')
+    entities:
+      - {name: affiliate, type: primary, expr: affiliate_id}
+    dimensions:
+      - {name: tier, type: categorical}
+      - {name: main_channel, type: categorical}
+
+  - name: platform_campaigns
+    description: "The marketplace's own sale events."
+    model: ref('dim_platform_campaigns')
+    entities:
+      - {name: platform_campaign, type: primary, expr: campaign_id}
+    dimensions:
+      - {name: campaign_name, type: categorical}
+      - {name: campaign_type, type: categorical}
+
+metrics:
+  # Vouchers
+  - name: voucher_cost
+    label: Voucher cost
+    description: "What vouchers took off orders in US dollars, whoever paid. Only orders that were confirmed and not cancelled. Split it by voucher_use__funded_by."
+    type: simple
+    type_params: {measure: {name: voucher_discount_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('voucher_use__is_confirmed') }} AND NOT {{ Dimension('voucher_use__is_cancelled') }}"
+
+  - name: platform_voucher_cost
+    label: Voucher cost to the platform
+    description: "The part of voucher cost the platform pays, in US dollars. Free shipping is in it, so never add shipping_subsidy."
+    type: simple
+    type_params: {measure: {name: voucher_discount_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('voucher_use__is_confirmed') }} AND NOT {{ Dimension('voucher_use__is_cancelled') }} AND {{ Dimension('voucher_use__funded_by') }} = 'platform'"
+
+  - name: shop_voucher_cost
+    label: Voucher cost to shops
+    description: "The part of voucher cost that shops pay for their own vouchers, in US dollars."
+    type: simple
+    type_params: {measure: {name: voucher_discount_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('voucher_use__is_confirmed') }} AND NOT {{ Dimension('voucher_use__is_cancelled') }} AND {{ Dimension('voucher_use__funded_by') }} = 'shop'"
+
+  - name: orders_with_voucher
+    label: Orders with a voucher
+    description: "Orders sold with at least one voucher, each counted once. Never add it up over kinds of voucher: an order can carry three."
+    type: simple
+    type_params: {measure: {name: voucher_order_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('voucher_use__is_confirmed') }} AND NOT {{ Dimension('voucher_use__is_cancelled') }}"
+
+  - name: voucher_share_of_orders
+    label: Share of orders with a voucher
+    description: "Orders with a voucher divided by orders, as a fraction."
+    type: ratio
+    type_params: {numerator: orders_with_voucher, denominator: orders}
+
+  - name: platform_voucher_cost_rate
+    label: Platform voucher cost as a share of GMV
+    description: "Voucher cost to the platform divided by GMV, as a fraction."
+    type: ratio
+    type_params: {numerator: platform_voucher_cost, denominator: gmv}
+
+  - name: vouchers_claimed
+    label: Vouchers claimed
+    description: "Vouchers users saved to use later, by the day they were claimed."
+    type: simple
+    type_params: {measure: voucher_claim_count}
+
+  - name: vouchers_used
+    label: Claimed vouchers used
+    description: "Claimed vouchers that were used on an order, by the day they were claimed. Orders never paid for or cancelled later count too."
+    type: simple
+    type_params: {measure: {name: voucher_claim_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('voucher_claim__is_used') }}"
+
+  - name: voucher_use_rate
+    label: Voucher use rate
+    description: "Claimed vouchers used divided by vouchers claimed, as a fraction."
+    type: ratio
+    type_params: {numerator: vouchers_used, denominator: vouchers_claimed}
+
+  # Campaigns and prices
+  - name: campaign_gmv
+    label: Campaign GMV
+    description: "GMV of goods bought at a platform campaign's price, in US dollars. By campaign, use platform_campaign__campaign_name. Says nothing about what would have sold anyway."
+    type: simple
+    type_params: {measure: {name: line_value_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('order_line__is_confirmed') }} AND NOT {{ Dimension('order_line__is_cancelled') }} AND {{ Dimension('order_line__is_campaign_price') }}"
+
+  - name: campaign_share_of_gmv
+    label: Campaign share of GMV
+    description: "Campaign GMV divided by all GMV of the period, as a fraction."
+    type: ratio
+    type_params: {numerator: campaign_gmv, denominator: product_gmv}
+
+  - name: campaign_offers
+    label: Campaign offers
+    description: "Variants approved for a platform campaign, by the day they were enrolled. A variant in two campaigns counts twice."
+    type: simple
+    type_params: {measure: {name: enrolment_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('campaign_enrolment__is_approved') }}"
+
+  - name: shops_in_campaigns
+    label: Shops in campaigns
+    description: "Different shops with an approved offer in a platform campaign. Never add it up over campaigns or months."
+    type: simple
+    type_params: {measure: enrolled_shop_count}
+    filter: "{{ Dimension('campaign_enrolment__is_approved') }}"
+
+  - name: average_campaign_discount
+    label: Average campaign discount
+    description: "How far campaign prices are below list prices on average, as a fraction, over approved offers. Not weighted by sales."
+    type: simple
+    type_params: {measure: enrolment_average_discount}
+    filter: "{{ Dimension('campaign_enrolment__is_approved') }}"
+
+  - name: price_changes
+    label: Price changes
+    description: "Times a variant's price went up or down. First prices are left out. Split it by price_change__direction or price_change__change_reason."
+    type: simple
+    type_params: {measure: {name: price_change_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('price_change__direction') }} <> 'initial'"
+
+  # Affiliates
+  - name: affiliate_sales
+    label: Affiliate sales
+    description: "Sales through affiliates' links in US dollars, by the day of the order. Rejected ones, on orders cancelled or returned, are left out. Can overlap with ad sales, so never add the two."
+    type: simple
+    type_params: {measure: {name: affiliate_sales_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('affiliate_conversion__conversion_status') }} <> 'rejected'"
+
+  - name: affiliate_orders
+    label: Affiliate orders
+    description: "Orders through affiliates' links, each counted once, rejected ones left out."
+    type: simple
+    type_params: {measure: {name: affiliate_order_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('affiliate_conversion__conversion_status') }} <> 'rejected'"
+
+  - name: affiliate_share_of_gmv
+    label: Affiliate share of GMV
+    description: "Affiliate sales divided by GMV, as a fraction."
+    type: ratio
+    type_params: {numerator: affiliate_sales, denominator: gmv}
+
+  - name: affiliate_commission
+    label: Affiliate commission
+    description: "Commission owed or paid to affiliates in US dollars, by the day of the order. Commission still pending is not in it, so recent months look cheap."
+    type: simple
+    type_params: {measure: {name: affiliate_commission_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('affiliate_conversion__conversion_status') }} IN ('approved', 'paid')"
+
+  - name: affiliate_commission_with_pending
+    label: Affiliate commission, pending included
+    description: "Commission on all affiliate sales that were not rejected, in US dollars. The top of the commission rate."
+    type: simple
+    type_params: {measure: {name: affiliate_commission_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('affiliate_conversion__conversion_status') }} <> 'rejected'"
+
+  - name: affiliate_commission_rate
+    label: Affiliate commission rate
+    description: "Commission divided by sales, as a fraction, over all affiliate sales that were not rejected."
+    type: ratio
+    type_params: {numerator: affiliate_commission_with_pending, denominator: affiliate_sales}
+
+  - name: affiliate_conversions
+    label: Affiliate conversions
+    description: "Order lines bought through an affiliate's link, in every status."
+    type: simple
+    type_params: {measure: affiliate_conversion_count}
+
+  - name: rejected_affiliate_conversions
+    label: Rejected affiliate conversions
+    description: "Affiliate conversions that earn nothing, because the order was never paid, cancelled or returned."
+    type: simple
+    type_params: {measure: {name: affiliate_conversion_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('affiliate_conversion__conversion_status') }} = 'rejected'"
+
+  - name: affiliate_rejection_rate
+    label: Affiliate rejection rate
+    description: "Rejected conversions divided by all, as a fraction. Still rises for recent weeks."
+    type: ratio
+    type_params: {numerator: rejected_affiliate_conversions, denominator: affiliate_conversions}
+
+  - name: selling_affiliates
+    label: Selling affiliates
+    description: "Different affiliates with a sale that was not rejected. Never add it up over months."
+    type: simple
+    type_params: {measure: affiliate_people}
+    filter: "{{ Dimension('affiliate_conversion__conversion_status') }} <> 'rejected'"
+
+  # Live streams
+  - name: live_sessions
+    label: Live sessions
+    description: "Live streams held by shops. Only a few hundred shops go live."
+    type: simple
+    type_params: {measure: {name: live_session_count, fill_nulls_with: 0}}
+
+  - name: live_sessions_with_sale
+    label: Live sessions with a sale
+    description: "Live streams that sold something."
+    type: simple
+    type_params: {measure: {name: live_session_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('live_session__has_sale') }}"
+
+  - name: live_session_success_rate
+    label: Share of live sessions with a sale
+    description: "Live sessions with a sale divided by all, as a fraction. About one in ten."
+    type: ratio
+    type_params: {numerator: live_sessions_with_sale, denominator: live_sessions}
+
+  - name: live_sales
+    label: Live sales
+    description: "Sales from live streams in US dollars, on the day of the stream. Unpaid and cancelled orders are left out. Well under 1% of GMV."
+    type: simple
+    type_params: {measure: {name: live_sales_usd, fill_nulls_with: 0}}
+
+  - name: live_orders
+    label: Live orders
+    description: "Orders from live streams, on the day of the stream."
+    type: simple
+    type_params: {measure: {name: live_order_count, fill_nulls_with: 0}}
+
+  - name: live_views
+    label: Live viewers per session, added up
+    description: "Viewers of each live stream, added up. Not a number of people: someone who watches two streams counts twice."
+    type: simple
+    type_params: {measure: live_viewer_count}
+
+  - name: live_orders_per_view
+    label: Live orders per viewer
+    description: "Live orders divided by viewers, as a fraction."
+    type: ratio
+    type_params: {numerator: live_orders, denominator: live_views}
+
+  # Loyalty coins. A coin is worth 0.01 US dollars in every market.
+  - name: coins_earned
+    label: Coins earned
+    description: "Coins given for completed orders, reviews and check-ins. Multiply by 0.01 for US dollars. Not a cost until they are spent."
+    type: simple
+    type_params: {measure: {name: coin_sum, fill_nulls_with: 0}}
+    filter: "{{ Dimension('coin_change__transaction_type') }} IN ('earned_order', 'earned_check_in', 'earned_review')"
+
+  - name: coins_spent
+    label: Coins spent
+    description: "Coins spent at checkout, less those given back on cancelled orders. Multiply by 0.01 for US dollars."
+    type: simple
+    type_params: {measure: {name: coin_sum_taken, fill_nulls_with: 0}}
+    filter: "{{ Dimension('coin_change__transaction_type') }} IN ('spent_order', 'refunded')"
+
+  - name: coins_expired
+    label: Coins expired
+    description: "Coins that ran out before they were spent. Starts about three months into the data."
+    type: simple
+    type_params: {measure: {name: coin_sum_taken, fill_nulls_with: 0}}
+    filter: "{{ Dimension('coin_change__transaction_type') }} = 'expired'"
+
+  - name: coins_outstanding
+    label: Coins outstanding
+    description: "Coins users still held at the end of each day, or at the end of the period with another grain. Multiply by 0.01 for what the platform may still have to pay in US dollars. A filter on metric_time only hides rows: the balance always counts the whole history."
+    type: cumulative
+    type_params:
+      measure: coin_sum
+      cumulative_type_params: {period_agg: last}

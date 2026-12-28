@@ -1,0 +1,75 @@
+version: 2
+
+models:
+  - name: dim_products
+    description: "One row per product listing, with its shop's market, its category at all three levels, its brand and the price range of its variants. A product belongs to one shop and is sold as one or more variants. Listings in every status are here: keep product_status = active for what is on sale. Prices are in the currency of the shop's market."
+    columns:
+      - name: product_id
+        data_type: bigint
+        description: "Primary key."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop that lists the product."
+      - name: market_code
+        data_type: varchar
+        description: "Market that shop sells in."
+      - name: category_id
+        data_type: bigint
+        description: "Level 3 category the product is listed in."
+      - name: category_name
+        data_type: varchar
+        description: "Name of that category."
+      - name: level2_category_id
+        data_type: bigint
+        description: "The category one level up."
+      - name: level2_category_name
+        data_type: varchar
+        description: "Name of that level 2 category."
+      - name: level1_category_id
+        data_type: bigint
+        description: "The top-level category of the product."
+      - name: level1_category_name
+        data_type: varchar
+        description: "Name of the top-level category."
+      - name: brand_id
+        data_type: bigint
+        description: "Brand of the product. Null for unbranded goods."
+      - name: brand_name
+        data_type: varchar
+        description: "Brand name as printed on the product. Null for unbranded goods."
+      - name: is_authorised_brand
+        data_type: boolean
+        description: "True when the brand owner has an official store in the mall. Listings of the brand by other shops are then checked for counterfeits. False for unbranded goods."
+      - name: product_title
+        data_type: varchar
+        description: "Listing title shown to buyers."
+      - name: condition
+        data_type: varchar
+        description: "new or used."
+      - name: product_status
+        data_type: varchar
+        description: "draft, pending_review until the platform has checked it, active when on sale, delisted by the seller, or banned by the platform."
+      - name: days_to_ship
+        data_type: int
+        description: "Days the seller has to hand an order of this product to the carrier. Later counts as a late shipment."
+      - name: is_pre_order
+        data_type: boolean
+        description: "True when the product is made or bought in after the order, with a longer days_to_ship."
+      - name: weight_grams
+        data_type: int
+        description: "Packed weight in grams, which sets the shipping fee."
+      - name: variant_count
+        data_type: bigint
+        description: "Variants of the product still offered. 0 when none is."
+      - name: min_price
+        data_type: decimal(14, 2)
+        description: "Lowest current selling price among the variants still offered. Null when none is."
+      - name: max_price
+        data_type: decimal(14, 2)
+        description: "Highest current selling price among the variants still offered. Null when none is."
+      - name: listed_at
+        data_type: datetime
+        description: "When the listing first went on sale. Null until it passes review."
+      - name: created_at
+        data_type: datetime
+        description: "When the listing was created."

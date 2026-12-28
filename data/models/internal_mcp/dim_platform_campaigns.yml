@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: dim_platform_campaigns
+    description: "One row per sales event run by the marketplace in a market, such as 9.9, 11.11 and payday sales, with how many shops and variants are enrolled in it. start_date and end_date are in the market's time zone."
+    columns:
+      - name: campaign_id
+        data_type: bigint
+        description: "Primary key."
+      - name: market_code
+        data_type: varchar
+        description: "Market the campaign runs in."
+      - name: campaign_name
+        data_type: varchar
+        description: "Name shown to buyers, for example 11.11 Big Sale."
+      - name: campaign_type
+        data_type: varchar
+        description: "double_day (9.9, 11.11 and the like), payday, brand_day or flash_sale."
+      - name: starts_at
+        data_type: datetime
+        description: "When the campaign opens."
+      - name: ends_at
+        data_type: datetime
+        description: "When the campaign closes."
+      - name: start_date
+        data_type: date
+        description: "Calendar day the campaign opens."
+      - name: end_date
+        data_type: date
+        description: "Calendar day the campaign closes."
+      - name: enrolled_variants
+        data_type: bigint
+        description: "Variants shops have enrolled in the campaign and the platform has approved. 0 when none."
+      - name: enrolled_shops
+        data_type: bigint
+        description: "Different shops with at least one approved variant in the campaign. 0 when none."

@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: dim_fulfilment_centres
+    description: "One row per fulfilment centre: the marketplace's own warehouses, which store and ship stock for shops that use fulfilment by the platform."
+    columns:
+      - name: fulfilment_centre_id
+        data_type: bigint
+        description: "Primary key."
+      - name: market_code
+        data_type: varchar
+        description: "Market the centre serves."
+      - name: fulfilment_centre_code
+        data_type: varchar
+        description: "Short code used on labels, for example FC-VN-HCM."
+      - name: fulfilment_centre_name
+        data_type: varchar
+        description: "Full name of the centre."
+      - name: city
+        data_type: varchar
+        description: "City where the centre is."
+      - name: is_active
+        data_type: boolean
+        description: "False once the centre is closed."

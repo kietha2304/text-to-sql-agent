@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: fct_search_keywords_daily
+    description: "One row per market, day and search term: what buyers searched for, as the tracking service reports it. Only the most searched terms are kept. search_date is a day in the market's time zone. The key is market_code, search_date and keyword."
+    columns:
+      - name: market_code
+        data_type: varchar
+        description: "Market the searches were made in."
+      - name: search_date
+        data_type: date
+        description: "Day the searches were made."
+      - name: keyword
+        data_type: varchar
+        description: "Search term, lower case."
+      - name: searches
+        data_type: int
+        description: "Times the term was searched."
+      - name: result_clicks
+        data_type: int
+        description: "Times a result of such a search was clicked."
+      - name: click_rate
+        data_type: double
+        description: "result_clicks divided by searches, as a fraction (0.25 = one click for every four searches). Null when searches is 0."

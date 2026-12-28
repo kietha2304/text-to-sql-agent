@@ -1,0 +1,63 @@
+version: 2
+
+models:
+  - name: fct_affiliate_conversions
+    description: "One row per order line bought after a click on an affiliate's link, with the commission the platform owes the affiliate for it. Conversions in every status are here: a rejected one, whose order was cancelled or returned, earns the affiliate nothing. order_date is the day the order was placed, in the market's time zone."
+    columns:
+      - name: affiliate_conversion_id
+        data_type: bigint
+        description: "Primary key."
+      - name: affiliate_id
+        data_type: bigint
+        description: "Affiliate whose link led to the order."
+      - name: affiliate_tier
+        data_type: varchar
+        description: "The affiliate's tier now: standard, premium or key_opinion_leader."
+      - name: main_channel
+        data_type: varchar
+        description: "Where the affiliate mostly shares links: tiktok, facebook, instagram, youtube, blog or messaging."
+      - name: order_id
+        data_type: bigint
+        description: "Order that followed the click."
+      - name: order_item_id
+        data_type: bigint
+        description: "Order line the commission is on."
+      - name: shop_id
+        data_type: bigint
+        description: "The shop that sold the line."
+      - name: product_id
+        data_type: bigint
+        description: "Product sold."
+      - name: market_code
+        data_type: varchar
+        description: "Market the order was placed in."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of the amounts."
+      - name: order_date
+        data_type: date
+        description: "Calendar day the buyer placed the order."
+      - name: conversion_status
+        data_type: varchar
+        description: "pending until the order completes, then approved. rejected if the order is cancelled or returned, paid once paid out."
+      - name: line_amount
+        data_type: decimal(25, 2)
+        description: "Value of the order line: unit price times quantity, in the market's currency."
+      - name: line_amount_usd
+        data_type: decimal(35, 2)
+        description: "line_amount in US dollars, at the exchange rate of order_date."
+      - name: commission_rate
+        data_type: decimal(6, 4)
+        description: "Commission as a fraction of the line's value (0.05 = 5%)."
+      - name: commission_amount
+        data_type: decimal(14, 2)
+        description: "Commission for the line, in the market's currency, whatever the status of the conversion. Owed only once the conversion is approved or paid."
+      - name: commission_amount_usd
+        data_type: decimal(24, 2)
+        description: "commission_amount in US dollars, at the exchange rate of order_date."
+      - name: clicked_at
+        data_type: datetime
+        description: "When the buyer clicked the affiliate's link."
+      - name: created_at
+        data_type: datetime
+        description: "When the conversion was recorded, at checkout."

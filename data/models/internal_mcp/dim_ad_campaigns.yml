@@ -1,0 +1,42 @@
+version: 2
+
+models:
+  - name: dim_ad_campaigns
+    description: "One row per advertising campaign a seller runs on the marketplace, paid per click from prepaid ad credit, with the shop's market and the number of ads in it. One ad is one product in one campaign."
+    columns:
+      - name: ad_campaign_id
+        data_type: bigint
+        description: "Primary key."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop that runs and pays for the campaign."
+      - name: market_code
+        data_type: varchar
+        description: "Market that shop sells in."
+      - name: ad_campaign_name
+        data_type: varchar
+        description: "Name the seller gave the campaign."
+      - name: campaign_type
+        data_type: varchar
+        description: "search (shown for keywords buyers search), discovery (shown on browsing pages and next to similar products) or shop (promotes the shop itself)."
+      - name: bidding_strategy
+        data_type: varchar
+        description: "manual when the seller sets each bid, auto when the platform bids within the budget."
+      - name: daily_budget
+        data_type: decimal(14, 2)
+        description: "Most the campaign may spend in a day, in the market's currency. Null for no limit."
+      - name: ad_campaign_status
+        data_type: varchar
+        description: "scheduled, ongoing, paused by the seller or for lack of credit, or ended."
+      - name: starts_at
+        data_type: datetime
+        description: "When the campaign starts."
+      - name: ends_at
+        data_type: datetime
+        description: "When the campaign ends. Null when it runs until stopped."
+      - name: ads
+        data_type: bigint
+        description: "Products promoted in the campaign, whatever the status of the ad. 0 when none."
+      - name: active_ads
+        data_type: bigint
+        description: "Of those, ads that are active (not paused or ended)."

@@ -1,0 +1,54 @@
+version: 2
+
+models:
+  - name: dim_buyers
+    description: "One row per user who has bought: what describes them as a buyer, over all time. A purchase is a confirmed order that is not cancelled, so a user whose orders were all unpaid or cancelled has no row. Amounts are in the buyer's market currency unless the name ends in _usd. Dates are in the market's time zone."
+    columns:
+      - name: user_id
+        data_type: bigint
+        description: "Primary key. Join dim_users for the account."
+      - name: market_code
+        data_type: varchar
+        description: "Market the buyer orders in."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of that market."
+      - name: first_order_date
+        data_type: date
+        description: "Calendar day of the buyer's first purchase."
+      - name: first_order_month
+        data_type: date
+        description: "First day of the month of that purchase: the buyer's cohort."
+      - name: last_order_date
+        data_type: date
+        description: "Calendar day of the buyer's latest purchase."
+      - name: orders
+        data_type: bigint
+        description: "Purchases the buyer has made."
+      - name: is_repeat_buyer
+        data_type: boolean
+        description: "True when the buyer has bought more than once."
+      - name: shops_bought_from
+        data_type: bigint
+        description: "Different shops the buyer has bought from."
+      - name: units
+        data_type: bigint
+        description: "Units bought."
+      - name: lifetime_spend
+        data_type: decimal(26, 2)
+        description: "What the buyer has paid over all purchases: goods less vouchers and coins, plus shipping."
+      - name: lifetime_spend_usd
+        data_type: decimal(37, 2)
+        description: "lifetime_spend in US dollars, each order at the exchange rate of its day."
+      - name: lifetime_gmv_usd
+        data_type: decimal(37, 2)
+        description: "Value of the goods the buyer bought, before vouchers, coins and shipping, in US dollars. This is GMV."
+      - name: cod_share
+        data_type: double
+        description: "Share of the purchases paid by cash on delivery, as a fraction (0.4 = 40%)."
+      - name: favourite_level1_category_id
+        data_type: bigint
+        description: "Top-level category the buyer has spent most on. Null when none of their products has a category yet."
+      - name: favourite_category
+        data_type: varchar
+        description: "Name of that category."

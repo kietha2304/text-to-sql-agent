@@ -1,0 +1,82 @@
+version: 2
+
+models:
+  - name: fct_shop_daily
+    description: "One row per shop and day with any activity: what the shop sold, its traffic, its advertising, its chats and its returns, side by side. Each measure is counted on its own day: sales on the day the order was placed, ad results on the day of the click, chats on the day they started, returns on the day they were requested. Sales count confirmed orders that are not cancelled. Amounts are in the market's currency unless the name ends in _usd. Days are in the market's time zone."
+    config:
+      meta:
+        hidden_columns:
+          _refreshed_at: "Only for loading."
+    columns:
+      - name: shop_id
+        data_type: bigint
+        description: "Shop the figures are for."
+      - name: activity_date
+        data_type: date
+        description: "Calendar day."
+      - name: market_code
+        data_type: varchar
+        description: "Market the shop sells in."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of that market."
+      - name: orders
+        data_type: bigint
+        description: "Confirmed orders placed that day that are not cancelled."
+      - name: buyers
+        data_type: bigint
+        description: "Different buyers with such an order."
+      - name: units_sold
+        data_type: bigint
+        description: "Units on those orders."
+      - name: sales_amount
+        data_type: decimal(26, 2)
+        description: "Value of the goods on those orders, after the seller's own price discounts and before vouchers and shipping."
+      - name: sales_amount_usd
+        data_type: decimal(37, 2)
+        description: "sales_amount in US dollars, at the exchange rate of the day."
+      - name: cancelled_orders
+        data_type: bigint
+        description: "Confirmed orders placed that day that were cancelled later."
+      - name: impressions
+        data_type: bigint
+        description: "Times the shop's products were shown in search results, category pages and recommendations."
+      - name: page_views
+        data_type: bigint
+        description: "Times a product page of the shop was opened."
+      - name: unique_visitors
+        data_type: bigint
+        description: "Product page visitors, added up over the shop's products. A user who looked at two products counts twice."
+      - name: add_to_carts
+        data_type: bigint
+        description: "Times a product of the shop was added to a cart."
+      - name: ad_impressions
+        data_type: bigint
+        description: "Times the shop's ads were shown."
+      - name: ad_clicks
+        data_type: bigint
+        description: "Times they were clicked."
+      - name: ad_spend
+        data_type: decimal(24, 2)
+        description: "What those clicks cost the shop."
+      - name: ad_spend_usd
+        data_type: decimal(35, 2)
+        description: "ad_spend in US dollars, at the exchange rate of the day."
+      - name: ad_orders
+        data_type: bigint
+        description: "Orders placed within 7 days of a click made that day."
+      - name: ad_sales_amount
+        data_type: decimal(26, 2)
+        description: "Value of the advertised products on those orders."
+      - name: ad_sales_amount_usd
+        data_type: decimal(37, 2)
+        description: "ad_sales_amount in US dollars, at the exchange rate of the day."
+      - name: chats
+        data_type: bigint
+        description: "Chats buyers started with the shop that day."
+      - name: chats_answered_in_time
+        data_type: bigint
+        description: "Of those, chats a person at the shop answered within 12 hours."
+      - name: returns_requested
+        data_type: bigint
+        description: "Return and refund requests buyers raised that day."

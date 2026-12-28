@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: fct_product_reviews
+    description: "One row per rating a buyer gave a product after their order completed, one per order line. Reviews the platform has hidden are included: keep is_published for what buyers see. review_date is in the time zone of the shop's market."
+    columns:
+      - name: review_id
+        data_type: bigint
+        description: "Primary key."
+      - name: order_item_id
+        data_type: bigint
+        description: "Order line reviewed. A line is reviewed once."
+      - name: product_id
+        data_type: bigint
+        description: "Product reviewed."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop that sold it."
+      - name: user_id
+        data_type: bigint
+        description: "Buyer who wrote the review."
+      - name: market_code
+        data_type: varchar
+        description: "Market the shop sells in."
+      - name: rating
+        data_type: int
+        description: "Stars, 1 to 5."
+      - name: has_comment
+        data_type: boolean
+        description: "True when the buyer wrote text with the rating."
+      - name: has_media
+        data_type: boolean
+        description: "True when the buyer attached photos or a video."
+      - name: review_status
+        data_type: varchar
+        description: "published, or hidden by the platform for breaking the rules."
+      - name: is_published
+        data_type: boolean
+        description: "True when the review is published."
+      - name: has_seller_reply
+        data_type: boolean
+        description: "True when the seller has replied to the review."
+      - name: hours_to_reply
+        data_type: double
+        description: "Hours from the review to the seller's reply, to one decimal. Null when the seller has not replied."
+      - name: review_date
+        data_type: date
+        description: "Calendar day the review was posted."
+      - name: reviewed_at
+        data_type: datetime
+        description: "When the review was posted."

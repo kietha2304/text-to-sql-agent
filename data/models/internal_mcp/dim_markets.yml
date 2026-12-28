@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: dim_markets
+    description: "One row per country site the marketplace runs, with its currency, time zone, tax rate and latest US dollar rate."
+    columns:
+      - name: market_code
+        data_type: varchar
+        description: "ISO 3166-1 alpha-2 code of the country. Primary key."
+      - name: market_name
+        data_type: varchar
+        description: "Country name in English."
+      - name: currency_code
+        data_type: varchar
+        description: "ISO 4217 code of the currency every price and payment in this market is in."
+      - name: timezone
+        data_type: varchar
+        description: "IANA time zone of the market, used for its business day. Dates in every table are calendar days in this time zone unless a description says otherwise."
+      - name: vat_rate
+        data_type: decimal(5, 4)
+        description: "Value added tax included in prices in this market, as a fraction (0.1 = 10%)."
+      - name: launched_on
+        data_type: date
+        description: "Date the marketplace opened in this country."
+      - name: latest_usd_rate
+        data_type: decimal(18, 10)
+        description: "US dollars for one unit of the market's currency on the newest day in dim_exchange_rates."

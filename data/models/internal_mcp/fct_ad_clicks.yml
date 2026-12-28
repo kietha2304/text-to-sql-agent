@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  - name: fct_ad_clicks
+    description: "One row per paid click on an ad, with the ad's campaign, product, shop and market. Rows are only ever added. click_date is in the time zone of the shop's market."
+    config:
+      meta:
+        hidden_columns:
+          _refreshed_at: "Only for loading."
+    columns:
+      - name: ad_click_id
+        data_type: bigint
+        description: "Primary key."
+      - name: ad_id
+        data_type: bigint
+        description: "Ad that was clicked: one product in one campaign."
+      - name: ad_keyword_id
+        data_type: bigint
+        description: "Keyword that showed the ad. Null for clicks that did not come from a search."
+      - name: ad_campaign_id
+        data_type: bigint
+        description: "Campaign the ad belongs to."
+      - name: product_id
+        data_type: bigint
+        description: "Product the ad promotes."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop that runs and pays for the campaign."
+      - name: market_code
+        data_type: varchar
+        description: "Market that shop sells in."
+      - name: campaign_type
+        data_type: varchar
+        description: "Kind of campaign: search, discovery or shop."
+      - name: user_id
+        data_type: bigint
+        description: "User who clicked."
+      - name: placement
+        data_type: varchar
+        description: "Where the ad was shown: search, daily_discover, similar_products or shop_page."
+      - name: cost
+        data_type: decimal(14, 2)
+        description: "What the click cost the seller, in the currency of the shop's market."
+      - name: click_date
+        data_type: date
+        description: "Calendar day the user clicked."
+      - name: clicked_at
+        data_type: datetime
+        description: "When the user clicked."

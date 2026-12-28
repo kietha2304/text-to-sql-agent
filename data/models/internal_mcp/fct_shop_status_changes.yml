@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: fct_shop_status_changes
+    description: "One row for every change of a shop's status: verification, holidays, suspensions and closures. Rows are only ever added. change_date is in the market's time zone."
+    columns:
+      - name: status_change_id
+        data_type: bigint
+        description: "Primary key."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop whose status changed."
+      - name: market_code
+        data_type: varchar
+        description: "Market the shop sells in."
+      - name: shop_type
+        data_type: varchar
+        description: "Kind of shop now: standard, preferred or mall."
+      - name: from_status
+        data_type: varchar
+        description: "Status before. Null for the row written when the shop was opened."
+      - name: to_status
+        data_type: varchar
+        description: "Status after: pending_review, active, on_holiday, suspended or closed."
+      - name: reason
+        data_type: varchar
+        description: "Why, for example documents_verified, seller_request, too_many_penalty_points or counterfeit_goods."
+      - name: changed_by
+        data_type: varchar
+        description: "seller, platform_staff or system."
+      - name: change_date
+        data_type: date
+        description: "Calendar day the status changed."
+      - name: changed_at
+        data_type: datetime
+        description: "When the status changed."

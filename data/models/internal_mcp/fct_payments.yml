@@ -1,0 +1,55 @@
+version: 2
+
+models:
+  - name: fct_payments
+    description: "One row per payment attempt. A prepaid checkout is paid once for all its orders, possibly after failed attempts. With cash on delivery each order is paid on its own, to the courier. payment_date is the day of the attempt, in the market's time zone."
+    config:
+      meta:
+        hidden_columns:
+          _refreshed_at: "Only for loading."
+    columns:
+      - name: payment_id
+        data_type: bigint
+        description: "Primary key."
+      - name: checkout_id
+        data_type: bigint
+        description: "Checkout the payment is for."
+      - name: order_id
+        data_type: bigint
+        description: "Order the payment is for, when it is cash on delivery. Null for a prepaid payment, which covers the whole checkout."
+      - name: user_id
+        data_type: bigint
+        description: "The buyer, from the checkout."
+      - name: market_code
+        data_type: varchar
+        description: "Market the purchase was made in."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of the amount."
+      - name: payment_method_id
+        data_type: bigint
+        description: "How the buyer paid."
+      - name: payment_method_type
+        data_type: varchar
+        description: "Kind of that payment method: cod (cash on delivery), e_wallet, card, bank_transfer or pay_later."
+      - name: payment_status
+        data_type: varchar
+        description: "pending, succeeded, failed, or expired when the buyer never paid."
+      - name: is_successful
+        data_type: boolean
+        description: "True when the attempt succeeded."
+      - name: failure_reason
+        data_type: varchar
+        description: "Why the attempt failed, for example insufficient_funds or bank_declined. Null unless failed."
+      - name: amount
+        data_type: decimal(16, 2)
+        description: "Amount of the attempt, in the market's currency."
+      - name: amount_usd
+        data_type: decimal(26, 2)
+        description: "amount in US dollars, at the exchange rate of payment_date."
+      - name: payment_date
+        data_type: date
+        description: "Calendar day the attempt was made."
+      - name: attempted_at
+        data_type: datetime
+        description: "When the attempt was made."

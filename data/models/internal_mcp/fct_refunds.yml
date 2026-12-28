@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: fct_refunds
+    description: "One row per refund to a buyer: for a paid order that was cancelled, or for a return that was accepted. Refunds still pending are included. refund_date is the day the refund was started, in the market's time zone."
+    columns:
+      - name: refund_id
+        data_type: bigint
+        description: "Primary key."
+      - name: order_id
+        data_type: bigint
+        description: "Order the refund is for."
+      - name: payment_id
+        data_type: bigint
+        description: "Payment the money is returned against."
+      - name: return_id
+        data_type: bigint
+        description: "Return request behind the refund. Null for a cancellation."
+      - name: user_id
+        data_type: bigint
+        description: "The buyer of the order."
+      - name: shop_id
+        data_type: bigint
+        description: "The shop that sold the order."
+      - name: market_code
+        data_type: varchar
+        description: "Market the order was placed in."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of the amount."
+      - name: refund_reason
+        data_type: varchar
+        description: "cancellation or return."
+      - name: refund_status
+        data_type: varchar
+        description: "pending or completed."
+      - name: amount
+        data_type: decimal(16, 2)
+        description: "Amount refunded, in the market's currency."
+      - name: amount_usd
+        data_type: decimal(26, 2)
+        description: "amount in US dollars, at the exchange rate of the day the order was placed, not of refund_date."
+      - name: refund_date
+        data_type: date
+        description: "Calendar day the refund was started."
+      - name: refund_started_at
+        data_type: datetime
+        description: "When the refund was started. A pending refund has not reached the buyer yet."

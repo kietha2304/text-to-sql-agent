@@ -1,0 +1,54 @@
+version: 2
+
+models:
+  - name: fct_live_sessions
+    description: "One row per live-stream selling session held by a shop, with its audience and what was sold from it. Sales count the order lines bought from the stream, on confirmed orders that are not cancelled. session_date is the day the stream went live, in the market's time zone."
+    columns:
+      - name: live_session_id
+        data_type: bigint
+        description: "Primary key."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop that held the session."
+      - name: market_code
+        data_type: varchar
+        description: "Market the shop sells in."
+      - name: title
+        data_type: varchar
+        description: "Title shown to viewers."
+      - name: session_date
+        data_type: date
+        description: "Calendar day the stream went live."
+      - name: started_at
+        data_type: datetime
+        description: "When the stream went live."
+      - name: ended_at
+        data_type: datetime
+        description: "When it ended. Null while it is live."
+      - name: duration_minutes
+        data_type: double
+        description: "Minutes from start to end, rounded to a whole minute. Null while the session is live."
+      - name: peak_viewers
+        data_type: int
+        description: "Most viewers watching at one moment."
+      - name: total_viewers
+        data_type: int
+        description: "Different users who watched."
+      - name: likes
+        data_type: int
+        description: "Likes given during the stream."
+      - name: comments
+        data_type: int
+        description: "Comments posted during the stream."
+      - name: orders
+        data_type: bigint
+        description: "Different orders with a line bought from the stream. 0 when none."
+      - name: units_sold
+        data_type: bigint
+        description: "Units on the lines bought from the stream. 0 when none."
+      - name: sales_amount
+        data_type: decimal(35, 2)
+        description: "Value of those lines (unit price times quantity), in the market's currency. 0 when none."
+      - name: sales_amount_usd
+        data_type: decimal(38, 2)
+        description: "sales_amount in US dollars, at the exchange rate of the day each order was placed."

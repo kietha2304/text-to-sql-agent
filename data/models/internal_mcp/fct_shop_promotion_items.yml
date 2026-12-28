@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: fct_shop_promotion_items
+    description: "One row per variant in a shop promotion, with the price it sells at while the promotion runs and the discount that price gives. Prices are in the market's currency. start_date and end_date are in the market's time zone."
+    columns:
+      - name: shop_promotion_item_id
+        data_type: bigint
+        description: "Primary key."
+      - name: shop_promotion_id
+        data_type: bigint
+        description: "Promotion the variant is in."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop running the promotion."
+      - name: market_code
+        data_type: varchar
+        description: "Market that shop sells in."
+      - name: promotion_type
+        data_type: varchar
+        description: "discount (a lower price for a while), bundle_deal (buy several for less) or add_on_deal (a cheaper extra with a main item)."
+      - name: promotion_status
+        data_type: varchar
+        description: "upcoming, ongoing, ended or cancelled by the seller."
+      - name: variant_id
+        data_type: bigint
+        description: "Variant on promotion."
+      - name: product_id
+        data_type: bigint
+        description: "Product the variant belongs to."
+      - name: promotion_price
+        data_type: decimal(14, 2)
+        description: "Price of the variant during the promotion."
+      - name: list_price
+        data_type: decimal(14, 2)
+        description: "The variant's list price now, before any discount."
+      - name: discount_rate
+        data_type: decimal(20, 4)
+        description: "Share of the list price the promotion price takes off: 1 minus promotion_price over list_price, as a fraction (0.25 = 25%)."
+      - name: purchase_limit
+        data_type: int
+        description: "Most units one buyer may take at the promotion price. Null for no limit."
+      - name: start_date
+        data_type: date
+        description: "Calendar day the promotion starts."
+      - name: end_date
+        data_type: date
+        description: "Calendar day the promotion ends."
+      - name: added_at
+        data_type: datetime
+        description: "When the variant was added to the promotion."

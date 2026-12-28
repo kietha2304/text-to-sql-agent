@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: fct_coin_transactions
+    description: "The ledger of loyalty coins: one row per change of a user's coins. Earned on completed orders, reviews and daily check-ins, spent at checkout, given back and expired. Rows are only ever added, and a user's rows add up to their coin balance. transaction_date is in the time zone of the user's market."
+    columns:
+      - name: coin_transaction_id
+        data_type: bigint
+        description: "Primary key."
+      - name: user_id
+        data_type: bigint
+        description: "User whose coins changed."
+      - name: market_code
+        data_type: varchar
+        description: "Market of the user's account."
+      - name: transaction_type
+        data_type: varchar
+        description: "earned_order, earned_review, earned_check_in, spent_order, refunded (coins given back for a cancelled order) or expired."
+      - name: coins
+        data_type: int
+        description: "Coins added (positive) or taken (negative). One coin is worth one hundredth of a US dollar in the market's currency."
+      - name: order_id
+        data_type: bigint
+        description: "Order the coins were earned on or spent on. Null for check-ins and expiry."
+      - name: transaction_date
+        data_type: date
+        description: "Calendar day the coins changed."
+      - name: transacted_at
+        data_type: datetime
+        description: "When the coins changed."

@@ -1,0 +1,168 @@
+version: 2
+
+semantic_models:
+  # Two views describe the same people. Both use the entity buyer, so any fact with a buyer gets both.
+  - name: buyers
+    description: "Users who have bought, counted on the day of their first purchase."
+    model: ref('dim_buyers')
+    defaults: {agg_time_dimension: first_order_date}
+    entities:
+      - {name: buyer, type: primary, expr: user_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: calendar_day, type: foreign, expr: first_order_date}
+    dimensions:
+      - {name: first_order_date, type: time, type_params: {time_granularity: day}}
+      - {name: is_repeat_buyer, type: categorical}
+      - {name: favourite_category, type: categorical}
+    measures:
+      - {name: buyers_by_first_order, agg: count, expr: user_id}
+      - {name: buyer_average_lifetime_gmv, agg: average, expr: lifetime_gmv_usd}
+      - {name: buyer_average_lifetime_orders, agg: average, expr: orders}
+
+  - name: accounts
+    description: "All accounts, whether or not they bought, counted on the day they signed up."
+    model: ref('dim_users')
+    defaults: {agg_time_dimension: member_since}
+    entities:
+      - {name: buyer, type: primary, expr: user_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: calendar_day, type: foreign, expr: member_since}
+    dimensions:
+      - {name: member_since, type: time, type_params: {time_granularity: day}}
+      - {name: signup_source, type: categorical}
+      - {name: signup_platform, type: categorical}
+      - {name: city, type: categorical}
+      - {name: user_status, type: categorical}
+      - {name: is_seller, type: categorical}
+    measures:
+      - {name: account_count, agg: count, expr: user_id}
+
+  - name: carts
+    description: "Shopping carts of about the last month, counted on the day they were started."
+    model: ref('fct_carts')
+    defaults: {agg_time_dimension: cart_date}
+    entities:
+      - {name: cart, type: primary, expr: cart_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: buyer, type: foreign, expr: user_id}
+      - {name: calendar_day, type: foreign, expr: cart_date}
+    dimensions:
+      - {name: cart_date, type: time, type_params: {time_granularity: day}}
+      - {name: platform, type: categorical}
+      - {name: cart_status, type: categorical}
+      - {name: is_abandoned, type: categorical}
+      - {name: is_checked_out, type: categorical}
+    measures:
+      - {name: cart_count, agg: count, expr: cart_id}
+
+metrics:
+  # Sign-ups and first purchases
+  - name: sign_ups
+    label: Sign-ups
+    description: "New accounts. They almost tripled within weeks of the order history starting, about a year ago: compare only months after that."
+    type: simple
+    type_params: {measure: {name: account_count, fill_nulls_with: 0}}
+
+  - name: new_buyers
+    label: New buyers
+    description: "Users by the day of their first order that was confirmed and not cancelled. Order history starts about a year ago, so in its first months older customers look new."
+    type: simple
+    type_params: {measure: {name: buyers_by_first_order, fill_nulls_with: 0}}
+
+  - name: signup_to_purchase_rate_7_days
+    label: Sign-up to purchase rate, 7 days
+    description: "Share of new accounts that bought within 7 days, as a fraction, by the day of the sign-up. Leave out accounts opened in the last 7 days, and before the oldest order: their purchases are not in the data."
+    type: conversion
+    type_params:
+      conversion_type_params:
+        entity: buyer
+        calculation: conversion_rate
+        base_measure: account_count
+        conversion_measure: {name: buyers_by_first_order, fill_nulls_with: 0}
+        # The day of the sign-up is day 0, so day 7 is the eighth.
+        window: 8 days
+
+  - name: signup_to_purchase_rate_30_days
+    label: Sign-up to purchase rate, 30 days
+    description: "Share of new accounts that bought within 30 days, as a fraction, by the day of the sign-up. Leave out accounts opened in the last 30 days, and before the oldest order: their purchases are not in the data."
+    type: conversion
+    type_params:
+      conversion_type_params:
+        entity: buyer
+        calculation: conversion_rate
+        base_measure: account_count
+        conversion_measure: {name: buyers_by_first_order, fill_nulls_with: 0}
+        window: 31 days
+
+  # Buyers who come back. New or returning is decided by month: someone who first buys on the 3rd
+  # and again on the 9th is new in both orders.
+  - name: returning_buyers
+    label: Returning buyers
+    description: "Buyers whose first purchase was in an earlier month. In the first months after the order history starts, older customers are missing here. Never add it up over months."
+    type: simple
+    type_params: {measure: distinct_buyers}
+    filter: "{{ Dimension('order__is_confirmed') }} AND NOT {{ Dimension('order__is_cancelled') }} AND {{ TimeDimension('buyer__first_order_date', 'month') }} < {{ TimeDimension('order__order_date', 'month') }}"
+
+  - name: returning_buyer_share
+    label: Share of buyers who return
+    description: "Returning buyers divided by buyers of the month, as a fraction. Group by metric_time__month."
+    type: ratio
+    type_params: {numerator: returning_buyers, denominator: buyers}
+
+  - name: returning_buyer_gmv
+    label: GMV from returning buyers
+    description: "GMV of buyers whose first purchase was in an earlier month, in US dollars. The rest of GMV is from new buyers."
+    type: simple
+    type_params: {measure: {name: goods_value_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('order__is_confirmed') }} AND NOT {{ Dimension('order__is_cancelled') }} AND {{ TimeDimension('buyer__first_order_date', 'month') }} < {{ TimeDimension('order__order_date', 'month') }}"
+
+  - name: returning_buyer_share_of_gmv
+    label: Share of GMV from returning buyers
+    description: "GMV from returning buyers divided by GMV, as a fraction."
+    type: ratio
+    type_params: {numerator: returning_buyer_gmv, denominator: gmv}
+
+  - name: repeat_buyers
+    label: Repeat buyers
+    description: "Buyers with two or more purchases so far, by the day of their first one."
+    type: simple
+    type_params: {measure: {name: buyers_by_first_order, fill_nulls_with: 0}}
+    filter: "{{ Dimension('buyer__is_repeat_buyer') }}"
+
+  - name: repeat_purchase_rate
+    label: Repeat purchase rate
+    description: "Share of buyers who bought again so far, as a fraction, by the day of their first purchase. Buyers who started recently had less time, so recent months always look worse."
+    type: ratio
+    type_params: {numerator: repeat_buyers, denominator: new_buyers}
+
+  - name: average_lifetime_gmv
+    label: Average lifetime GMV
+    description: "GMV of a buyer so far in US dollars, on average, by the day of their first purchase. Buyers who started earlier had more time: for a fair comparison use the example on lifetime value."
+    type: simple
+    type_params: {measure: buyer_average_lifetime_gmv}
+
+  - name: average_lifetime_orders
+    label: Average lifetime orders
+    description: "Orders of a buyer so far, on average, by the day of their first purchase. Buyers who started earlier had more time."
+    type: simple
+    type_params: {measure: buyer_average_lifetime_orders}
+
+  # Carts are deleted after about a month, so there is no trend over months.
+  - name: carts
+    label: Carts
+    description: "Shopping carts started. Only about the last month is kept, and its oldest days are incomplete."
+    type: simple
+    type_params: {measure: cart_count}
+
+  - name: abandoned_carts
+    label: Abandoned carts
+    description: "Carts without activity for a week. Those of the last ten days cannot be abandoned yet."
+    type: simple
+    type_params: {measure: {name: cart_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('cart__is_abandoned') }}"
+
+  - name: cart_abandonment_rate
+    label: Cart abandonment rate
+    description: "Abandoned carts divided by carts, as a fraction. Always filter metric_time: leave out the newest ten days and the oldest two, or it comes out far too low."
+    type: ratio
+    type_params: {numerator: abandoned_carts, denominator: carts}

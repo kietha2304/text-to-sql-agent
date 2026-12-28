@@ -1,0 +1,39 @@
+version: 2
+
+models:
+  - name: dim_ad_keywords
+    description: "One row per search term a search ad bids on, with the ad's campaign, shop, market and product. One ad is one product in one campaign."
+    columns:
+      - name: ad_keyword_id
+        data_type: bigint
+        description: "Primary key."
+      - name: ad_id
+        data_type: bigint
+        description: "Search ad the keyword belongs to."
+      - name: ad_campaign_id
+        data_type: bigint
+        description: "Campaign the ad belongs to."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop that runs and pays for the campaign."
+      - name: market_code
+        data_type: varchar
+        description: "Market that shop sells in."
+      - name: product_id
+        data_type: bigint
+        description: "Product the ad promotes."
+      - name: keyword
+        data_type: varchar
+        description: "Search term bid on, in lower case so that it matches the terms buyers search."
+      - name: match_type
+        data_type: varchar
+        description: "broad (searches containing or close to the term) or exact."
+      - name: bid_amount
+        data_type: decimal(14, 2)
+        description: "Most the seller pays for a click from this keyword, in the market's currency."
+      - name: keyword_status
+        data_type: varchar
+        description: "active or paused."
+      - name: created_at
+        data_type: datetime
+        description: "When the keyword was added."

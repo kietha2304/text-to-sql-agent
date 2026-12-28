@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: dim_payment_methods
+    description: "One row per way a buyer can pay in a market."
+    columns:
+      - name: payment_method_id
+        data_type: bigint
+        description: "Primary key."
+      - name: market_code
+        data_type: varchar
+        description: "Market the method is offered in."
+      - name: method_type
+        data_type: varchar
+        description: "cod (cash on delivery), e_wallet, card, bank_transfer or pay_later."
+      - name: payment_method_name
+        data_type: varchar
+        description: "Name shown at checkout."
+      - name: fee_rate
+        data_type: decimal(6, 4)
+        description: "Transaction fee the seller is charged for orders paid this way, as a fraction of what the buyer paid (0.02 = 2%)."
+      - name: is_cod
+        data_type: boolean
+        description: "True for cash on delivery."
+      - name: is_active
+        data_type: boolean
+        description: "False once the method is withdrawn."

@@ -1,0 +1,27 @@
+# Draft cases. Each checks the approach until real data gives verified answers.
+# TODO: replace `answer: null` with a verified value from a fixed test dataset.
+domain: subscriptions
+cases:
+  - id: active_customers_now
+    question: How many active customers do we have?
+    paraphrases:
+      - What's our current active customer count?
+      - How many customers have an active subscription?
+    expect:
+      metric: active_customers
+      answer: null
+
+  - id: mrr_now
+    question: What is our MRR?
+    paraphrases:
+      - How much monthly recurring revenue do we have right now?
+    expect:
+      metric: mrr
+      answer: null
+
+  - id: active_customers_history
+    question: How many active customers did we have at the end of last year?
+    paraphrases:
+      - What was our active customer count last December 31?
+    expect:
+      behavior: explains_not_available  # the table has no history

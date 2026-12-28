@@ -1,0 +1,22 @@
+# Data files never get committed
+data/**/*.csv
+data/**/*.parquet
+
+# dbt
+data/target/
+data/dbt_packages/
+data/logs/
+.user.yml
+
+# Secrets
+.env
+.env.*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# OS
+.DS_Store

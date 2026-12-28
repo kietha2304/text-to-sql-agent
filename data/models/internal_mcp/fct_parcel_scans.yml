@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  - name: fct_parcel_scans
+    description: "One row per scan of a parcel on its way, as the carrier reports it, with the parcel's order, shop, market and delivery service. Rows are only ever added. scan_date is in the market's time zone."
+    config:
+      meta:
+        hidden_columns:
+          _refreshed_at: "Only for loading."
+    columns:
+      - name: tracking_event_id
+        data_type: bigint
+        description: "Primary key."
+      - name: shipment_id
+        data_type: bigint
+        description: "Parcel that was scanned."
+      - name: order_id
+        data_type: bigint
+        description: "Order in the parcel."
+      - name: shop_id
+        data_type: bigint
+        description: "The shop that sold the order."
+      - name: market_code
+        data_type: varchar
+        description: "Market the order was placed in."
+      - name: logistics_channel_id
+        data_type: bigint
+        description: "Delivery service carrying the parcel."
+      - name: carrier_name
+        data_type: varchar
+        description: "Name of the carrier."
+      - name: service_level
+        data_type: varchar
+        description: "economy, standard, express, same_day, or cross_border for parcels shipped from another country."
+      - name: event_code
+        data_type: varchar
+        description: "label_created, picked_up, arrived_at_hub, departed_hub, out_for_delivery, delivery_attempt_failed, delivered, returning_to_sender, returned_to_sender or lost."
+      - name: location_city
+        data_type: varchar
+        description: "City where the scan happened."
+      - name: scan_date
+        data_type: date
+        description: "Calendar day of the scan."
+      - name: scanned_at
+        data_type: datetime
+        description: "When the scan happened."
+      - name: hours_since_previous_scan
+        data_type: double
+        description: "Hours since the scan before on the same parcel, to one decimal. Null for the parcel's first scan."

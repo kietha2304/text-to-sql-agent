@@ -1,0 +1,100 @@
+version: 2
+
+models:
+  - name: fct_order_items
+    description: "One row per order line: one variant, its quantity and the price it sold at, with the date, status and buyer of its order. Lines of every order are here, unpaid and cancelled orders included: for sales keep is_confirmed and leave out is_cancelled. Amounts are in the market's currency unless the name ends in _usd. order_date is in the market's time zone."
+    config:
+      meta:
+        hidden_columns:
+          _refreshed_at: "Only for loading."
+    columns:
+      - name: order_item_id
+        data_type: bigint
+        description: "Primary key."
+      - name: order_id
+        data_type: bigint
+        description: "Order the line belongs to."
+      - name: user_id
+        data_type: bigint
+        description: "The buyer."
+      - name: shop_id
+        data_type: bigint
+        description: "The shop that sold it."
+      - name: market_code
+        data_type: varchar
+        description: "Market the order was placed in."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of the amounts."
+      - name: product_id
+        data_type: bigint
+        description: "Product sold."
+      - name: variant_id
+        data_type: bigint
+        description: "Variant sold."
+      - name: category_id
+        data_type: bigint
+        description: "Level 3 category the product is listed in now. Null while the product is missing from dim_products."
+      - name: level1_category_id
+        data_type: bigint
+        description: "Top-level category of the product. Null while the product is missing from dim_products."
+      - name: order_date
+        data_type: date
+        description: "Calendar day the buyer placed the order."
+      - name: ordered_at
+        data_type: datetime
+        description: "When the buyer placed the order."
+      - name: order_status
+        data_type: varchar
+        description: "Status of the order now: unpaid, to_ship, shipped, delivered, completed or cancelled."
+      - name: is_confirmed
+        data_type: boolean
+        description: "False while the order is unpaid, and for an order cancelled because the buyer never paid. True for every other order, including those cancelled later."
+      - name: is_cancelled
+        data_type: boolean
+        description: "True when the order is cancelled."
+      - name: is_completed
+        data_type: boolean
+        description: "True once the order completed and its money was released to the seller."
+      - name: order_source
+        data_type: varchar
+        description: "What led to the order: organic browsing, search, ads, affiliate, live or campaign."
+      - name: quantity
+        data_type: int
+        description: "Units sold."
+      - name: original_price
+        data_type: decimal(14, 2)
+        description: "List price of one unit when the order was placed."
+      - name: unit_price
+        data_type: decimal(14, 2)
+        description: "Price one unit actually sold at, after the seller's own price discount."
+      - name: line_amount
+        data_type: decimal(25, 2)
+        description: "Value of the line: unit_price times quantity. The lines of an order add up to its items_amount."
+      - name: seller_discount_amount
+        data_type: decimal(26, 2)
+        description: "What the seller's own price discount took off the line: original_price minus unit_price, times quantity. 0 for a line sold at list price."
+      - name: price_source
+        data_type: varchar
+        description: "Where unit_price came from: regular, shop_promotion or campaign."
+      - name: campaign_id
+        data_type: bigint
+        description: "Platform campaign the line was bought in. Null otherwise."
+      - name: ad_click_id
+        data_type: bigint
+        description: "Ad click the line is credited to: the buyer's last click on an ad for the product in the 7 days before. Null otherwise."
+      - name: is_ad_attributed
+        data_type: boolean
+        description: "True when the line is credited to an ad click."
+      - name: live_session_id
+        data_type: bigint
+        description: "Live session the line was bought from. Null otherwise."
+      - name: returned_quantity
+        data_type: bigint
+        description: "Units of the line covered by return requests that ended in a refund, whether the goods were sent back or the buyer kept them. 0 when there is none."
+      - name: usd_rate
+        data_type: decimal(18, 10)
+        description: "US dollars for one unit of the order's currency on order_date. Use it to convert any amount on the line."
+      - name: line_amount_usd
+        data_type: decimal(35, 2)
+        description: "line_amount in US dollars, at the exchange rate of order_date."

@@ -1,0 +1,57 @@
+version: 2
+
+models:
+  - name: fct_voucher_uses
+    description: "One row per voucher used on an order, with what it took off. An order can carry a shop voucher, a platform voucher and a free-shipping voucher at once, so it can have several rows. Uses on unpaid and cancelled orders are included: keep is_confirmed and leave out is_cancelled for what vouchers really cost. order_date is in the market's time zone."
+    columns:
+      - name: order_voucher_id
+        data_type: bigint
+        description: "Primary key."
+      - name: order_id
+        data_type: bigint
+        description: "Order the voucher was used on."
+      - name: voucher_id
+        data_type: bigint
+        description: "Voucher used."
+      - name: issuer_type
+        data_type: varchar
+        description: "platform or shop: who issued the voucher. Null while the voucher is missing from the vouchers table."
+      - name: voucher_type
+        data_type: varchar
+        description: "fixed_amount off, percentage off, or free_shipping. Null while the voucher is missing from the vouchers table."
+      - name: funded_by
+        data_type: varchar
+        description: "platform or shop: who bears the discount."
+      - name: user_id
+        data_type: bigint
+        description: "The buyer of the order."
+      - name: shop_id
+        data_type: bigint
+        description: "The shop that sold the order."
+      - name: market_code
+        data_type: varchar
+        description: "Market the order was placed in."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of the amounts."
+      - name: order_date
+        data_type: date
+        description: "Calendar day the buyer placed the order."
+      - name: is_confirmed
+        data_type: boolean
+        description: "False while the order is unpaid, and for an order cancelled because the buyer never paid. True for every other order, including those cancelled later."
+      - name: is_cancelled
+        data_type: boolean
+        description: "True when the order is cancelled."
+      - name: discount_amount
+        data_type: decimal(14, 2)
+        description: "What the voucher took off this order, in the market's currency."
+      - name: discount_amount_usd
+        data_type: decimal(24, 2)
+        description: "discount_amount in US dollars, at the exchange rate of order_date."
+      - name: order_items_amount
+        data_type: decimal(16, 2)
+        description: "Value of the goods on the whole order (its items_amount). Repeated on every voucher row of the order, so it counts twice when an order's rows are added up."
+      - name: order_items_amount_usd
+        data_type: decimal(26, 2)
+        description: "order_items_amount in US dollars, at the exchange rate of order_date."

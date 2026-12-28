@@ -1,0 +1,151 @@
+version: 2
+
+semantic_models:
+  - name: ad_results
+    description: "Results of sellers' ads, counted on the day of the click."
+    model: ref('fct_ad_daily')
+    # One row per ad, day and placement, so no single column is the key.
+    primary_entity: ad_result
+    defaults: {agg_time_dimension: stat_date}
+    entities:
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: product, type: foreign, expr: product_id}
+      - {name: ad_campaign, type: foreign, expr: ad_campaign_id}
+      - {name: calendar_day, type: foreign, expr: stat_date}
+    dimensions:
+      - {name: stat_date, type: time, type_params: {time_granularity: day}}
+      - {name: campaign_type, type: categorical}
+      - {name: placement, type: categorical}
+    measures:
+      - {name: ad_spend_usd, agg: sum, expr: spend_usd}
+      - {name: ad_credited_sales_usd, agg: sum, expr: sales_amount_usd}
+      - {name: ad_impression_count, agg: sum, expr: impressions}
+      - {name: ad_click_count, agg: sum, expr: clicks}
+      - {name: ad_order_count, agg: sum, expr: orders}
+      - {name: distinct_advertisers, agg: count_distinct, expr: shop_id}
+
+  - name: ad_credit
+    description: "Changes of shops' prepaid ad credit."
+    model: ref('fct_ad_credit_transactions')
+    defaults: {agg_time_dimension: transaction_date}
+    entities:
+      - {name: ad_credit_transaction, type: primary, expr: ad_credit_transaction_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: calendar_day, type: foreign, expr: transaction_date}
+    dimensions:
+      - {name: transaction_date, type: time, type_params: {time_granularity: day}}
+      - {name: transaction_type, type: categorical}
+    measures:
+      - {name: ad_credit_amount_usd, agg: sum, expr: amount_usd}
+
+  - name: ad_campaigns
+    description: "Sellers' ad campaigns as they are now."
+    model: ref('dim_ad_campaigns')
+    entities:
+      - {name: ad_campaign, type: primary, expr: ad_campaign_id}
+    dimensions:
+      - {name: ad_campaign_name, type: categorical}
+      - {name: bidding_strategy, type: categorical}
+      - {name: ad_campaign_status, type: categorical}
+
+metrics:
+  - name: ad_revenue
+    label: Ad revenue
+    description: "What sellers spent on ads in US dollars, on the day of the click."
+    type: simple
+    type_params: {measure: {name: ad_spend_usd, fill_nulls_with: 0}}
+
+  - name: ad_sales
+    label: Sales credited to ads
+    description: "Sales within 7 days of a click on an ad, in US dollars, on the day of the click. Includes orders never paid for or cancelled later, so it is about 9% above real sales. Not a share of gmv: use ad_attributed_gmv for that."
+    type: simple
+    type_params: {measure: ad_credited_sales_usd}
+
+  - name: return_on_ad_spend
+    label: Return on ad spend
+    description: "Sales credited to ads divided by what sellers spent on them. The last 7 days look too low, because a click can still lead to an order."
+    type: ratio
+    type_params: {numerator: ad_sales, denominator: ad_revenue}
+
+  - name: ad_impressions
+    label: Ad impressions
+    description: "Times an ad was shown. Already part of impressions."
+    type: simple
+    type_params: {measure: ad_impression_count}
+
+  - name: ad_clicks
+    label: Ad clicks
+    description: "Paid clicks on ads."
+    type: simple
+    type_params: {measure: {name: ad_click_count, fill_nulls_with: 0}}
+
+  - name: ad_orders
+    label: Orders credited to ads
+    description: "Orders within 7 days of a click on an ad, on the day of the click, including ones cancelled later."
+    type: simple
+    type_params: {measure: {name: ad_order_count, fill_nulls_with: 0}}
+
+  - name: ad_click_through_rate
+    label: Ad click-through rate
+    description: "Ad clicks divided by ad impressions, as a fraction."
+    type: ratio
+    type_params: {numerator: ad_clicks, denominator: ad_impressions}
+
+  - name: ad_conversion_rate
+    label: Ad conversion rate
+    description: "Orders credited to ads divided by ad clicks, as a fraction. The last 7 days look too low."
+    type: ratio
+    type_params: {numerator: ad_orders, denominator: ad_clicks}
+
+  - name: cost_per_click
+    label: Cost per click
+    description: "Ad spend divided by ad clicks, in US dollars."
+    type: ratio
+    type_params: {numerator: ad_revenue, denominator: ad_clicks}
+
+  - name: advertisers
+    label: Advertisers
+    description: "Different shops with an ad that was shown. Never add it up over months."
+    type: simple
+    type_params: {measure: distinct_advertisers}
+
+  - name: ad_spend_per_advertiser
+    label: Ad spend per advertiser
+    description: "Ad spend divided by advertisers in the same period, in US dollars."
+    type: ratio
+    type_params: {numerator: ad_revenue, denominator: advertisers}
+
+  - name: advertiser_share_of_selling_shops
+    label: Share of selling shops that advertise
+    description: "Advertisers divided by selling shops in the same period, as a fraction."
+    type: ratio
+    type_params: {numerator: advertisers, denominator: selling_shops}
+
+  - name: ad_attributed_gmv
+    label: GMV from ads
+    description: "The part of GMV that came from ad clicks, in US dollars, on the day of the order. Unpaid and cancelled orders are left out."
+    type: simple
+    type_params: {measure: {name: line_value_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('order_line__is_confirmed') }} AND NOT {{ Dimension('order_line__is_cancelled') }} AND {{ Dimension('order_line__is_ad_attributed') }}"
+
+  - name: ad_share_of_gmv
+    label: Ad share of GMV
+    description: "GMV from ads divided by all GMV, as a fraction."
+    type: ratio
+    type_params: {numerator: ad_attributed_gmv, denominator: product_gmv}
+
+  - name: ad_credit_top_ups
+    label: Ad credit top-ups
+    description: "Ad credit that sellers bought, in US dollars. Money received in advance, not revenue: see ad_revenue."
+    type: simple
+    type_params: {measure: {name: ad_credit_amount_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('ad_credit_transaction__transaction_type') }} = 'top_up'"
+
+  - name: free_ad_credit
+    label: Free ad credit
+    description: "Ad credit the platform gave to sellers, in US dollars."
+    type: simple
+    type_params: {measure: {name: ad_credit_amount_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('ad_credit_transaction__transaction_type') }} = 'free_credit'"

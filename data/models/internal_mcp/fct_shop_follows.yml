@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: fct_shop_follows
+    description: "One row per user following a shop, now or in the past: a follow that was undone stays, with is_active false. Followers see the shop's new products and vouchers in their feed. follow_date is in the time zone of the shop's market."
+    columns:
+      - name: follow_id
+        data_type: bigint
+        description: "Primary key."
+      - name: user_id
+        data_type: bigint
+        description: "The follower."
+      - name: shop_id
+        data_type: bigint
+        description: "The shop followed."
+      - name: market_code
+        data_type: varchar
+        description: "Market the shop sells in."
+      - name: is_active
+        data_type: boolean
+        description: "False once the user has unfollowed."
+      - name: follow_date
+        data_type: date
+        description: "Calendar day the user started following."
+      - name: followed_at
+        data_type: datetime
+        description: "When the user started following."
+      - name: updated_at
+        data_type: datetime
+        description: "When the row last changed. For a follow that is no longer active, about when the user unfollowed."

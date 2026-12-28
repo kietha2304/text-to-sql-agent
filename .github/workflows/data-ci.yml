@@ -1,0 +1,32 @@
+name: data-ci
+
+on:
+  pull_request:
+    paths:
+      - "data/**"
+      - "gateway/**"
+      - "knowledge/**"
+      - "scripts/**"
+      - ".github/workflows/data-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  knowledge-matches-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      # Reads the project without a database. The views are built and tested by scripts/sync_knowledge.sh.
+      - name: Check the dbt project
+        run: uv run --locked --project data dbt parse --project-dir data --profiles-dir data
+      - name: Write knowledge/ again
+        run: uv run --locked --project gateway python scripts/build_table_cards.py
+      - name: Compare
+        run: |
+          if [ -n "$(git status --porcelain knowledge)" ]; then
+            git status --short knowledge
+            echo "knowledge/ does not match data/. Run scripts/sync_knowledge.sh and commit the result."
+            exit 1
+          fi

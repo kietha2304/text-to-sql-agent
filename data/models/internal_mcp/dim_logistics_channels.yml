@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: dim_logistics_channels
+    description: "One row per delivery service a buyer can choose in a market: a carrier at a service level."
+    columns:
+      - name: logistics_channel_id
+        data_type: bigint
+        description: "Primary key."
+      - name: market_code
+        data_type: varchar
+        description: "Market the service delivers in."
+      - name: carrier_name
+        data_type: varchar
+        description: "Name of the carrier."
+      - name: service_level
+        data_type: varchar
+        description: "economy, standard, express, same_day, or cross_border for parcels shipped from another country."
+      - name: channel_name
+        data_type: varchar
+        description: "Carrier name and service level joined by a space, for labels."
+      - name: supports_cod
+        data_type: boolean
+        description: "True when the carrier collects cash on delivery."
+      - name: is_platform_owned
+        data_type: boolean
+        description: "True for the marketplace's own delivery arm."
+      - name: min_days
+        data_type: int
+        description: "Fastest delivery the service promises, in days after pickup."
+      - name: max_days
+        data_type: int
+        description: "Slowest delivery the service promises, in days after pickup. A parcel that takes longer is not on time."
+      - name: is_active
+        data_type: boolean
+        description: "False once the service is no longer offered."

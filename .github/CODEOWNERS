@@ -1,0 +1,9 @@
+# TODO: replace the example teams with real ones, then uncomment.
+# /data/            @your-org/data-team
+# /knowledge/       @your-org/data-team
+# /gateway/         @your-org/platform-team
+# /infra/           @your-org/platform-team
+# /agent/           @your-org/agent-team
+# /evals/           @your-org/agent-team
+# /evals/isolation/ @your-org/platform-team
+# /.github/         @your-org/platform-team

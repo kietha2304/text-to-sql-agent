@@ -1,0 +1,67 @@
+version: 2
+
+# The gold tables of e2e-data-platform. Every table has a view of the same name, unless it is hidden.
+sources:
+  - name: gold
+    schema: gold
+    tables:
+      - name: dim_ad_campaigns
+      - name: dim_ad_keywords
+      - name: dim_affiliates
+      - name: dim_brands
+      - name: dim_buyers
+      - name: dim_categories
+      - name: dim_dates
+      - name: dim_exchange_rates
+      - name: dim_fulfilment_centres
+      - name: dim_logistics_channels
+      - name: dim_markets
+      - name: dim_payment_methods
+      - name: dim_platform_campaigns
+      - name: dim_products
+      - name: dim_shop_promotions
+      - name: dim_shop_staff
+        config:
+          meta:
+            hidden: "Who works for which shop, and what they have access to."
+      - name: dim_shops
+      - name: dim_users
+      - name: dim_variants
+      - name: dim_vouchers
+      - name: fct_ad_clicks
+      - name: fct_ad_credit_transactions
+      - name: fct_ad_daily
+      - name: fct_affiliate_conversions
+      - name: fct_campaign_enrolments
+      - name: fct_carts
+      - name: fct_chats
+      - name: fct_checkouts
+      - name: fct_coin_transactions
+      - name: fct_inventory_levels
+      - name: fct_inventory_movements
+      - name: fct_listing_status_changes
+      - name: fct_live_sessions
+      - name: fct_order_items
+      - name: fct_order_status_changes
+      - name: fct_orders
+      - name: fct_parcel_scans
+      - name: fct_payments
+      - name: fct_penalty_points
+      - name: fct_product_daily
+      - name: fct_product_price_changes
+      - name: fct_product_reviews
+      - name: fct_product_traffic_daily
+      - name: fct_refunds
+      - name: fct_returns
+      - name: fct_search_keywords_daily
+      - name: fct_settlements
+      - name: fct_shipments
+      - name: fct_shop_daily
+      - name: fct_shop_follows
+      - name: fct_shop_promotion_items
+      - name: fct_shop_status_changes
+      - name: fct_support_tickets
+      - name: fct_voucher_claims
+      - name: fct_voucher_uses
+      - name: fct_wallet_transactions
+      - name: fct_withdrawals

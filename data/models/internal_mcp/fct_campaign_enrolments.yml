@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: fct_campaign_enrolments
+    description: "One row per variant a shop has enrolled in a platform campaign, with the price and stock it commits and the discount that price gives. Enrolments in every status are here: keep is_approved for offers buyers can see. Prices are in the market's currency. enrolment_date is in the market's time zone."
+    columns:
+      - name: campaign_product_id
+        data_type: bigint
+        description: "Primary key."
+      - name: campaign_id
+        data_type: bigint
+        description: "Campaign the variant is enrolled in."
+      - name: market_code
+        data_type: varchar
+        description: "Market the campaign runs in."
+      - name: campaign_type
+        data_type: varchar
+        description: "double_day (9.9, 11.11 and the like), payday, brand_day or flash_sale."
+      - name: variant_id
+        data_type: bigint
+        description: "Variant enrolled."
+      - name: product_id
+        data_type: bigint
+        description: "Product the variant belongs to."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop that lists the product."
+      - name: campaign_product_status
+        data_type: varchar
+        description: "pending until the platform has checked the offer, then approved or rejected."
+      - name: is_approved
+        data_type: boolean
+        description: "True when the platform approved the offer."
+      - name: campaign_price
+        data_type: decimal(14, 2)
+        description: "Price the variant sells at while the campaign runs."
+      - name: list_price
+        data_type: decimal(14, 2)
+        description: "The variant's list price now, before any discount."
+      - name: discount_rate
+        data_type: decimal(20, 4)
+        description: "Share of the list price the campaign price takes off: 1 minus campaign_price over list_price, as a fraction (0.25 = 25%)."
+      - name: campaign_stock
+        data_type: int
+        description: "Units the seller has set aside for the campaign."
+      - name: enrolment_date
+        data_type: date
+        description: "Calendar day the seller enrolled the variant."
+      - name: enrolled_at
+        data_type: datetime
+        description: "When the seller enrolled the variant."

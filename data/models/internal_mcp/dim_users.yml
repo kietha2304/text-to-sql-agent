@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  - name: dim_users
+    description: "One row per account. Every account can buy, and an account that has opened a shop is also a seller. Names and contact details are not here. member_since and signup_month are in the time zone of the account's market."
+    config:
+      meta:
+        hidden_columns:
+          username: "Personal data."
+          email: "Personal data."
+          full_name: "Personal data."
+          phone: "Personal data."
+    columns:
+      - name: user_id
+        data_type: bigint
+        description: "Primary key."
+      - name: market_code
+        data_type: varchar
+        description: "Country site the account was opened on. An account shops in one market."
+      - name: currency_code
+        data_type: varchar
+        description: "Currency of that market."
+      - name: city
+        data_type: varchar
+        description: "City of the user's default delivery address, or of another saved address when none is marked as default. Null when the user has saved no address."
+      - name: signup_platform
+        data_type: varchar
+        description: "Where the account was created: android, ios or web."
+      - name: signup_source
+        data_type: varchar
+        description: "What brought the user: organic, referral, paid_ads or affiliate."
+      - name: user_status
+        data_type: varchar
+        description: "active, suspended by the platform, or deleted at the user's request."
+      - name: is_seller
+        data_type: boolean
+        description: "True once the account owns a shop."
+      - name: coin_balance
+        data_type: int
+        description: "Loyalty coins the user holds now. One coin is worth one hundredth of a US dollar in the market's currency."
+      - name: signed_up_at
+        data_type: datetime
+        description: "When the account was created."
+      - name: member_since
+        data_type: date
+        description: "Calendar day the account was created."
+      - name: signup_month
+        data_type: date
+        description: "First day of the month the account was created in."

@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: dim_exchange_rates
+    description: "One row per market currency and day: the US dollar rate used to add up amounts across markets. Covers every day from the first rate the finance system loaded to the day after the table was built (UTC), so that a market's local day is always covered. A day with no rate loaded yet takes the last rate before it. The key is date_day with currency_code."
+    columns:
+      - name: date_day
+        data_type: date
+        description: "Day the rate applies to."
+      - name: currency_code
+        data_type: varchar
+        description: "ISO 4217 code of the currency."
+      - name: usd_rate
+        data_type: decimal(18, 10)
+        description: "US dollars for one unit of the currency on that day. Null only for days before the first rate loaded for the currency."
+      - name: is_carried_forward
+        data_type: boolean
+        description: "True when no rate was loaded for the day and usd_rate is the last rate before it."

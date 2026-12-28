@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: dim_variants
+    description: "One row per product variant: a version of a product a buyer chooses, such as a colour and size. Price and stock are kept per variant, and a product with no options has one variant. Prices are the current ones, in the currency of the shop's market."
+    columns:
+      - name: variant_id
+        data_type: bigint
+        description: "Primary key."
+      - name: product_id
+        data_type: bigint
+        description: "Product the variant belongs to."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop that lists the product."
+      - name: sku
+        data_type: varchar
+        description: "The seller's stock keeping unit code. Unique."
+      - name: variant_name
+        data_type: varchar
+        description: "The options that make the variant, for example Black / M. Default for a product with no options."
+      - name: original_price
+        data_type: decimal(14, 2)
+        description: "List price before any discount, shown struck through."
+      - name: price
+        data_type: decimal(14, 2)
+        description: "Price the variant sells at now. The platform does not know what the goods cost the seller."
+      - name: discount_rate
+        data_type: decimal(20, 4)
+        description: "Share of the list price taken off now: 1 minus price over original_price, as a fraction (0.25 = 25%). 0 when the variant sells at its list price."
+      - name: is_active
+        data_type: boolean
+        description: "False once the variant is no longer offered."
+      - name: created_at
+        data_type: datetime
+        description: "When the variant was created."

@@ -1,0 +1,407 @@
+version: 2
+
+# See README.md in data/ for how these files work.
+semantic_models:
+  - name: orders
+    description: "Orders, counted on the day they were placed."
+    model: ref('fct_orders')
+    defaults: {agg_time_dimension: order_date}
+    entities:
+      - {name: order, type: primary, expr: order_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: buyer, type: foreign, expr: user_id}
+      - {name: delivery_service, type: foreign, expr: logistics_channel_id}
+      - {name: calendar_day, type: foreign, expr: order_date}
+    dimensions:
+      - {name: order_date, type: time, type_params: {time_granularity: day}}
+      - {name: order_status, type: categorical}
+      - {name: is_confirmed, type: categorical}
+      - {name: is_cancelled, type: categorical}
+      - {name: is_completed, type: categorical}
+      - {name: is_delivered, type: categorical, expr: delivered_at IS NOT NULL}
+      - {name: is_shipped, type: categorical, expr: shipped_at IS NOT NULL}
+      - {name: is_late_shipment, type: categorical}
+      - {name: is_first_order, type: categorical}
+      - {name: cancel_reason, type: categorical}
+      - {name: cancelled_by, type: categorical}
+      - {name: order_source, type: categorical}
+      - {name: platform, type: categorical}
+      - {name: payment_method_type, type: categorical}
+      - {name: is_cod, type: categorical}
+    measures:
+      - {name: order_count, agg: count, expr: order_id}
+      - {name: distinct_buyers, agg: count_distinct, expr: user_id}
+      - {name: distinct_selling_shops, agg: count_distinct, expr: shop_id}
+      - {name: goods_value_usd, agg: sum, expr: items_amount_usd}
+      - {name: amount_paid_usd, agg: sum, expr: total_amount_usd}
+      - {name: platform_voucher_usd, agg: sum, expr: platform_voucher_amount * usd_rate}
+      - {name: coins_redeemed_usd, agg: sum, expr: coins_redeemed_amount * usd_rate}
+      - {name: average_hours_to_ship, agg: average, expr: hours_to_ship}
+
+  - name: order_lines
+    description: "Order lines, counted on the day of their order."
+    model: ref('fct_order_items')
+    defaults: {agg_time_dimension: order_date}
+    entities:
+      - {name: order_line, type: primary, expr: order_item_id}
+      - {name: order, type: foreign, expr: order_id}
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: buyer, type: foreign, expr: user_id}
+      - {name: product, type: foreign, expr: product_id}
+      - {name: platform_campaign, type: foreign, expr: campaign_id}
+      - {name: calendar_day, type: foreign, expr: order_date}
+    dimensions:
+      - {name: order_date, type: time, type_params: {time_granularity: day}}
+      - {name: is_confirmed, type: categorical}
+      - {name: is_cancelled, type: categorical}
+      - {name: price_source, type: categorical}
+      - {name: is_ad_attributed, type: categorical}
+      - {name: is_campaign_price, type: categorical, expr: campaign_id IS NOT NULL}
+    measures:
+      - {name: line_value_usd, agg: sum, expr: line_amount_usd}
+      - {name: line_discount_usd, agg: sum, expr: seller_discount_amount * usd_rate}
+      - {name: line_units, agg: sum, expr: quantity}
+      - {name: line_returned_units, agg: sum, expr: returned_quantity}
+      - {name: line_orders, agg: count_distinct, expr: order_id}
+      - {name: line_products, agg: count_distinct, expr: product_id}
+
+  - name: product_days
+    description: "What happened to a product in a day: shown, viewed, added to a cart."
+    model: ref('fct_product_daily')
+    primary_entity: product_day
+    defaults: {agg_time_dimension: activity_date}
+    entities:
+      - {name: market, type: foreign, expr: market_code}
+      - {name: shop, type: foreign, expr: shop_id}
+      - {name: product, type: foreign, expr: product_id}
+      - {name: calendar_day, type: foreign, expr: activity_date}
+    dimensions:
+      - {name: activity_date, type: time, type_params: {time_granularity: day}}
+    measures:
+      - {name: product_impressions, agg: sum, expr: impressions}
+      - {name: product_page_views, agg: sum, expr: page_views}
+      - {name: product_daily_visitors, agg: sum, expr: unique_visitors}
+      - {name: product_add_to_carts, agg: sum, expr: add_to_carts}
+
+  - name: search_terms
+    description: "What buyers searched for in a day."
+    model: ref('fct_search_keywords_daily')
+    primary_entity: search_term
+    defaults: {agg_time_dimension: search_date}
+    entities:
+      - {name: market, type: foreign, expr: market_code}
+      - {name: calendar_day, type: foreign, expr: search_date}
+    dimensions:
+      - {name: search_date, type: time, type_params: {time_granularity: day}}
+      - {name: keyword, type: categorical}
+    measures:
+      - {name: search_count, agg: sum, expr: searches}
+      - {name: search_result_clicks, agg: sum, expr: result_clicks}
+
+  # Only described by the others: these add dimensions, not numbers.
+  - name: products
+    description: "Products as they are now."
+    model: ref('dim_products')
+    entities:
+      - {name: product, type: primary, expr: product_id}
+    dimensions:
+      - {name: product_title, type: categorical}
+      - {name: level1_category_name, type: categorical}
+      - {name: level2_category_name, type: categorical}
+      - {name: category_name, type: categorical}
+      - {name: brand_name, type: categorical}
+      - {name: is_authorised_brand, type: categorical}
+      - {name: condition, type: categorical}
+      - {name: product_status, type: categorical}
+      - {name: is_pre_order, type: categorical}
+
+  - name: markets
+    description: "The country sites."
+    model: ref('dim_markets')
+    entities:
+      - {name: market, type: primary, expr: market_code}
+    dimensions:
+      - {name: market_name, type: categorical}
+
+  - name: calendar
+    description: "Which days are weekends, double days (9.9, 11.11) or payday periods."
+    model: ref('dim_dates')
+    entities:
+      - {name: calendar_day, type: primary, expr: date_day}
+    dimensions:
+      - {name: day_name, type: categorical}
+      - {name: is_weekend, type: categorical}
+      - {name: is_double_day, type: categorical}
+      - {name: is_payday_period, type: categorical}
+
+metrics:
+  # Sales
+  - name: gmv
+    label: GMV
+    description: "Value of the goods sold in US dollars, after the seller's own discounts and before vouchers, coins and shipping. Only orders that were confirmed and not cancelled. Orders of the last weeks can still be cancelled. By category or product, use product_gmv."
+    type: simple
+    type_params: {measure: goods_value_usd}
+    filter: "{{ Dimension('order__is_confirmed') }} AND NOT {{ Dimension('order__is_cancelled') }}"
+
+  - name: orders
+    label: Orders
+    description: "Orders that were confirmed and not cancelled."
+    type: simple
+    type_params: {measure: {name: order_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('order__is_confirmed') }} AND NOT {{ Dimension('order__is_cancelled') }}"
+
+  - name: buyers
+    label: Buyers
+    description: "Different users with an order that was confirmed and not cancelled. Never add it up over months or markets: a user who buys in two months counts in both."
+    type: simple
+    type_params: {measure: distinct_buyers}
+    filter: "{{ Dimension('order__is_confirmed') }} AND NOT {{ Dimension('order__is_cancelled') }}"
+
+  - name: average_order_value
+    label: Average order value
+    description: "GMV divided by orders, in US dollars."
+    type: ratio
+    type_params: {numerator: gmv, denominator: orders}
+
+  - name: orders_per_buyer
+    label: Orders per buyer
+    description: "Orders divided by buyers in the same period. Longer periods give higher numbers, so compare periods of one length."
+    type: ratio
+    type_params: {numerator: orders, denominator: buyers}
+
+  - name: gmv_per_buyer
+    label: GMV per buyer
+    description: "GMV divided by buyers in the same period, in US dollars: orders per buyer times average order value."
+    type: ratio
+    type_params: {numerator: gmv, denominator: buyers}
+
+  - name: buyer_spend
+    label: Buyer spend
+    description: "What buyers paid in US dollars: goods less vouchers and coins, plus shipping. Only orders that were confirmed and not cancelled. Not GMV."
+    type: simple
+    type_params: {measure: amount_paid_usd}
+    filter: "{{ Dimension('order__is_confirmed') }} AND NOT {{ Dimension('order__is_cancelled') }}"
+
+  - name: completed_orders
+    label: Completed orders
+    description: "Orders the buyer received and kept. Orders take a week or more to complete, so recent ones are missing."
+    type: simple
+    type_params: {measure: {name: order_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('order__is_completed') }}"
+
+  # Growth of sales. Each needs metric_time with the grain in its description.
+  - name: gmv_growth_month_over_month
+    label: GMV growth, month over month
+    description: "Change of GMV against the month before, as a fraction. Group by metric_time__month. The running month is compared with a whole month, so it looks too low, and the first month has no value."
+    type: derived
+    type_params:
+      expr: gmv / nullif(gmv_month_before, 0) - 1
+      metrics:
+        - name: gmv
+        - {name: gmv, alias: gmv_month_before, offset_window: 1 month}
+
+  - name: gmv_growth_week_over_week
+    label: GMV growth, week over week
+    description: "Change of GMV against the week before, as a fraction. Group by metric_time__week. The running week looks too low. Sale days such as 11.11 make the week after them look bad."
+    type: derived
+    type_params:
+      expr: gmv / nullif(gmv_week_before, 0) - 1
+      metrics:
+        - name: gmv
+        - {name: gmv, alias: gmv_week_before, offset_window: 1 week}
+
+  - name: orders_growth_month_over_month
+    label: Orders growth, month over month
+    description: "Change of orders against the month before, as a fraction. Group by metric_time__month. The running month looks too low, and the first month has no value."
+    type: derived
+    type_params:
+      expr: CAST(orders AS DOUBLE) / nullif(orders_month_before, 0) - 1
+      metrics:
+        - name: orders
+        - {name: orders, alias: orders_month_before, offset_window: 1 month}
+
+  - name: buyers_growth_month_over_month
+    label: Buyers growth, month over month
+    description: "Change of buyers against the month before, as a fraction. Group by metric_time__month. The running month looks too low, and the first month has no value."
+    type: derived
+    type_params:
+      expr: CAST(buyers AS DOUBLE) / nullif(buyers_month_before, 0) - 1
+      metrics:
+        - name: buyers
+        - {name: buyers, alias: buyers_month_before, offset_window: 1 month}
+
+  - name: gmv_month_to_date
+    label: GMV, month to date
+    description: "GMV from the first of the month up to each day. Group by metric_time__day to compare the same day of two months."
+    type: cumulative
+    type_params:
+      measure: goods_value_usd
+      cumulative_type_params: {grain_to_date: month, period_agg: last}
+    filter: "{{ Dimension('order__is_confirmed') }} AND NOT {{ Dimension('order__is_cancelled') }}"
+
+  - name: gmv_last_7_days
+    label: GMV, last 7 days
+    description: "GMV of the 7 days ending on each day, which evens out weekends. Group by metric_time__day."
+    type: cumulative
+    type_params:
+      measure: goods_value_usd
+      cumulative_type_params: {window: 7 days, period_agg: last}
+    filter: "{{ Dimension('order__is_confirmed') }} AND NOT {{ Dimension('order__is_cancelled') }}"
+
+  # Cancellations
+  - name: confirmed_orders
+    label: Confirmed orders
+    description: "Orders paid for or to be paid on delivery, including those cancelled later. The base of the cancellation rate, not a count of sales."
+    type: simple
+    type_params: {measure: order_count}
+    filter: "{{ Dimension('order__is_confirmed') }}"
+
+  - name: gmv_before_cancellations
+    label: GMV before cancellations
+    description: "Value of the goods in all confirmed orders in US dollars, cancelled ones included. Shows demand. About 8% above GMV."
+    type: simple
+    type_params: {measure: goods_value_usd}
+    filter: "{{ Dimension('order__is_confirmed') }}"
+
+  - name: cancelled_orders
+    label: Cancelled orders
+    description: "Confirmed orders that were cancelled later, by anyone and for any reason, including failed deliveries and full returns. Orders never paid for are left out."
+    type: simple
+    type_params: {measure: {name: order_count, fill_nulls_with: 0}}
+    filter: "{{ Dimension('order__is_confirmed') }} AND {{ Dimension('order__is_cancelled') }}"
+
+  - name: cancelled_gmv
+    label: Cancelled GMV
+    description: "Value of the goods in confirmed orders that were cancelled later, in US dollars."
+    type: simple
+    type_params: {measure: {name: goods_value_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('order__is_confirmed') }} AND {{ Dimension('order__is_cancelled') }}"
+
+  - name: cancellation_rate
+    label: Cancellation rate
+    description: "Cancelled orders divided by confirmed orders, as a fraction, by the day of the order. The last weeks look too low, because their orders can still be cancelled. To see the reasons, use cancelled_orders by order__cancel_reason."
+    type: ratio
+    type_params: {numerator: cancelled_orders, denominator: confirmed_orders}
+
+  # Products
+  - name: product_gmv
+    label: GMV by product
+    description: "The same as GMV, added up from order lines, so it can be split by product, category, brand, price type and campaign."
+    type: simple
+    type_params: {measure: line_value_usd}
+    filter: "{{ Dimension('order_line__is_confirmed') }} AND NOT {{ Dimension('order_line__is_cancelled') }}"
+
+  - name: product_orders
+    label: Orders by product
+    description: "Orders with at least one line of the product or category. Never add it up over products or categories: an order with two of them counts in both."
+    type: simple
+    type_params: {measure: line_orders}
+    filter: "{{ Dimension('order_line__is_confirmed') }} AND NOT {{ Dimension('order_line__is_cancelled') }}"
+
+  - name: units_sold
+    label: Units sold
+    description: "Pieces sold, on orders that were confirmed and not cancelled."
+    type: simple
+    type_params: {measure: {name: line_units, fill_nulls_with: 0}}
+    filter: "{{ Dimension('order_line__is_confirmed') }} AND NOT {{ Dimension('order_line__is_cancelled') }}"
+
+  - name: units_per_order
+    label: Units per order
+    description: "Units sold divided by the orders they are on."
+    type: ratio
+    type_params: {numerator: units_sold, denominator: product_orders}
+
+  - name: average_selling_price
+    label: Average selling price
+    description: "GMV divided by units sold, in US dollars. A change in what is bought moves it as much as a change in prices."
+    type: ratio
+    type_params: {numerator: product_gmv, denominator: units_sold}
+
+  - name: products_sold
+    label: Products sold
+    description: "Different products with at least one sale. Never add it up over months."
+    type: simple
+    type_params: {measure: line_products}
+    filter: "{{ Dimension('order_line__is_confirmed') }} AND NOT {{ Dimension('order_line__is_cancelled') }}"
+
+  - name: seller_discount
+    label: Seller discount
+    description: "What sellers took off their original prices on goods sold, in US dollars. Vouchers and coins are not in it."
+    type: simple
+    type_params: {measure: {name: line_discount_usd, fill_nulls_with: 0}}
+    filter: "{{ Dimension('order_line__is_confirmed') }} AND NOT {{ Dimension('order_line__is_cancelled') }}"
+
+  - name: seller_discount_rate
+    label: Seller discount rate
+    description: "Seller discount as a fraction of what the goods would have cost without it."
+    type: derived
+    type_params:
+      expr: seller_discount / nullif(product_gmv + seller_discount, 0)
+      metrics:
+        - name: seller_discount
+        - name: product_gmv
+
+  # From being shown to being bought
+  - name: impressions
+    label: Impressions
+    description: "Times a product was shown in search, a feed or a page. Those of ads are included. The current day is still being counted."
+    type: simple
+    type_params: {measure: product_impressions}
+
+  - name: page_views
+    label: Page views
+    description: "Times a product page was opened."
+    type: simple
+    type_params: {measure: product_page_views}
+
+  - name: daily_visitors
+    label: Daily visitors
+    description: "Visitors per product and day, added up. Not a number of people: someone who looks at two products, or on two days, counts twice."
+    type: simple
+    type_params: {measure: product_daily_visitors}
+
+  - name: add_to_carts
+    label: Add to carts
+    description: "Times a product was put in a cart."
+    type: simple
+    type_params: {measure: product_add_to_carts}
+
+  - name: view_rate
+    label: View rate
+    description: "Page views divided by impressions, as a fraction."
+    type: ratio
+    type_params: {numerator: page_views, denominator: impressions}
+
+  - name: add_to_cart_rate
+    label: Add-to-cart rate
+    description: "Add to carts divided by page views, as a fraction."
+    type: ratio
+    type_params: {numerator: add_to_carts, denominator: page_views}
+
+  - name: view_to_order_rate
+    label: View-to-order rate
+    description: "Orders divided by page views of the same days, as a fraction. They are not linked by person. By product, use units_sold next to page_views."
+    type: ratio
+    type_params: {numerator: orders, denominator: page_views}
+
+  - name: searches
+    label: Searches
+    description: "Searches buyers made. Only the most searched terms of each day are kept, so the total is too low."
+    type: simple
+    type_params: {measure: search_count}
+
+  - name: search_click_rate
+    label: Search click rate
+    description: "Clicks on search results divided by searches. Above 1 when buyers open several results."
+    type: ratio
+    type_params:
+      numerator: search_clicks
+      denominator: searches
+
+  - name: search_clicks
+    label: Clicks on search results
+    description: "Clicks on the results of the searches that are kept."
+    type: simple
+    type_params: {measure: search_result_clicks}

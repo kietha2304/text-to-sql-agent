@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: fct_product_traffic_daily
+    description: "One row per product and day: how many buyers saw and looked at the product, as the tracking service reports it. The current day's row keeps changing until the day ends. traffic_date is a day in the market's time zone. The key is product_id with traffic_date."
+    config:
+      meta:
+        hidden_columns:
+          _refreshed_at: "Only for loading."
+    columns:
+      - name: product_id
+        data_type: bigint
+        description: "Product the figures are for."
+      - name: traffic_date
+        data_type: date
+        description: "Day the figures are for."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop that lists the product."
+      - name: market_code
+        data_type: varchar
+        description: "Market that shop sells in."
+      - name: category_id
+        data_type: bigint
+        description: "Level 3 category the product is listed in."
+      - name: level1_category_id
+        data_type: bigint
+        description: "Top-level category of the product."
+      - name: impressions
+        data_type: int
+        description: "Times the product was shown in search results, category pages and recommendations."
+      - name: page_views
+        data_type: int
+        description: "Times the product page was opened."
+      - name: unique_visitors
+        data_type: int
+        description: "Different users who opened the product page that day. Added up over days or products, a user who came back or looked at several products counts more than once."
+      - name: add_to_carts
+        data_type: int
+        description: "Times the product was added to a cart."
+      - name: likes
+        data_type: int
+        description: "Times the product was liked."

@@ -1,0 +1,42 @@
+version: 2
+
+models:
+  - name: dim_shop_promotions
+    description: "One row per promotion a seller runs in their own shop and pays for: a price discount, a bundle deal or an add-on deal. start_date and end_date are in the market's time zone."
+    columns:
+      - name: shop_promotion_id
+        data_type: bigint
+        description: "Primary key."
+      - name: shop_id
+        data_type: bigint
+        description: "Shop running the promotion."
+      - name: market_code
+        data_type: varchar
+        description: "Market that shop sells in."
+      - name: promotion_name
+        data_type: varchar
+        description: "Name the seller gave the promotion."
+      - name: promotion_type
+        data_type: varchar
+        description: "discount (a lower price for a while), bundle_deal (buy several for less) or add_on_deal (a cheaper extra with a main item)."
+      - name: promotion_status
+        data_type: varchar
+        description: "upcoming, ongoing, ended or cancelled by the seller."
+      - name: starts_at
+        data_type: datetime
+        description: "When the promotion starts."
+      - name: ends_at
+        data_type: datetime
+        description: "When the promotion ends."
+      - name: start_date
+        data_type: date
+        description: "Calendar day the promotion starts."
+      - name: end_date
+        data_type: date
+        description: "Calendar day the promotion ends."
+      - name: duration_days
+        data_type: double
+        description: "Days from start to end, to one decimal."
+      - name: variants
+        data_type: bigint
+        description: "Variants in the promotion. 0 when none has been added."

@@ -1,0 +1,19 @@
+name: internal_mcp
+version: "1.0.0"
+config-version: 2
+profile: internal_mcp
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+flags:
+  send_anonymous_usage_stats: false
+
+models:
+  internal_mcp:
+    internal_mcp:
+      +materialized: view
+
+on-run-end:
+  - "{{ drop_removed_views() }}"
