@@ -1,47 +1,52 @@
 # agent
 
-Takes a question, finds the right part of `knowledge/`, gets the data through the gateway's MCP
-tools, and checks its own draft before replying. It holds no data credentials: all data access goes
-through `gateway/`.
+Takes a question, finds the right part of `knowledge/`, gets the data through the gateway's MCP tools,
+and checks its own draft before replying with text, charts and tables. It holds no data credentials:
+all data access goes through `gateway/`.
+
+It is a [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) graph that uses an OpenAI
+model. People reach it through a web chat or the terminal.
 
 ## How a request flows
 
 ```mermaid
 flowchart TD
-    request([Request]) --> route["Pick the domain from<br/>the index in AGENT.md"]
+    request(["Question, with the<br/>chat so far"]) --> route["<b>pick_domain</b><br/>from the index<br/>in AGENT.md"]
     route -- "shared files and<br/>domain INDEX.md" --> think
 
-    think["Reason over<br/>the results so far"] --> more{"Is more data<br/>worth a round?"}
-    more == "yes, up to<br/>8 rounds" ==> run[["Run the calls,<br/>up to 8 at once"]]
+    think["<b>think</b><br/>Read the results so far.<br/>Is another round<br/>worth it?"]
+    think == "yes, up to<br/>8 rounds" ==> run[["<b>run_calls</b><br/>up to 8 at once"]]
     run == results ==> think
 
     run <-- "open_knowledge" --> files[(knowledge/)]
-    run <-- MCP --> gateway[Gateway] <--> data[(Database)]
+    run <-- MCP --> gateway[Gateway] <--> data[(StarRocks)]
+    run -- "show_chart<br/>show_table" --> displays["Charts and tables,<br/>filled from the results"]
 
-    more -- "no, or no<br/>rounds left" --> check{"Check<br/>the draft"}
+    think -- "no, or no<br/>rounds left" --> check{"<b>check_answer</b><br/>Is the draft<br/>correct?"}
     check == "rejected, up to<br/>5 attempts" ==> think
-    check -- correct --> answer([Answer])
-    check -- "cannot be answered,<br/>or 5 failed attempts" --> none([No answer, and why])
-    check -- "request is<br/>ambiguous" --> clarify([Clarifying question])
-    clarify -. "the user's reply<br/>starts a new run" .-> request
+    check -- "yes" --> answer(["Answer: text,<br/>charts, tables"])
+    check -- "cannot be answered,<br/>or 5 failed attempts" --> none(["No answer, and why"])
+    check -- "request is<br/>ambiguous" --> clarify(["Clarifying question"])
+    displays -.-> answer
 ```
 
-Thick arrows are the two loops: the inner one explores the data (`query_data`), the outer one retries a
-rejected draft. Both have a limit, so neither can run forever.
+Thick arrows are the two loops: the inner one explores the data, the outer one retries a rejected
+draft. Both have a limit, so neither can run forever.
 
 | Step | What it does |
 | --- | --- |
-| `pick_domain` | A short Claude call reads the index in `AGENT.md` and picks the domains |
-| `query_data` | Claude opens knowledge files and calls the MCP tools in rounds, reading the results after each, until it has a draft |
-| `check_answer` | A separate Claude call compares the draft with the tool results and the knowledge |
-| `respond` | Returns the draft, or says no trusted answer was found |
+| `pick_domain` | A short model call reads the index in `AGENT.md` and picks the domains |
+| `think` | The model reads the results so far. It asks for more calls, or writes a draft |
+| `run_calls` | Runs the calls of a round at the same time: knowledge files, MCP tools, charts and tables |
+| `check_answer` | A separate model call compares the draft with the tool results and the knowledge |
+| `respond` | Puts the charts and tables in their place in the text, or says no trusted answer was found |
 
-A rejected draft goes back to `query_data` with the reason. After 5 rejected attempts the user is
-told there is no trusted answer, and is not shown the rejected draft.
+A rejected draft goes back to `think` with the reason. After 5 rejected attempts the user is told there
+is no trusted answer, and is not shown the rejected draft.
 
 ## How it finds knowledge and picks a tool
 
-Each file points to the next one, and what Claude reads decides which MCP tool it calls. This is the
+Each file points to the next one, and what the model reads decides which MCP tool it calls. This is the
 path for a question about sales:
 
 ```mermaid
@@ -82,23 +87,24 @@ Two examples:
 | Tool call | `query_metrics` with `gmv` by `metric_time__month` | `run_sql` on active variants, by category |
 | Possible next round | Two queries at once: GMV by market, and buyers, orders and AOV against the month before | What will run out first, at the sales of the last 30 days |
 
-Claude is told to follow this path, but code does not force it. The check step is told to reject a
+The model is told to follow this path, but code does not force it. The check step is told to reject a
 `run_sql` answer if the table's notes were never opened.
 
 ### Rounds and limits
 
-In each round Claude sends every call that does not depend on another's result, and they run at the
+In each round the model sends every call that does not depend on another's result, and they run at the
 same time. It then reads the results and decides whether to look further, for example at what makes up
 the number or why it looks unusual.
 
 | Limit | Value | When it is reached |
 | --- | --- | --- |
-| Rounds in one attempt | 8 | Claude must reply with what it has, and say what it could not check |
+| Rounds in one attempt | 8 | The model must reply with what it has, and say what it could not check |
 | Calls at the same time | 8 | The others wait for a free slot |
 | Attempts | 5 | The user is told there is no trusted answer, and why |
 | Time and rows for one query | 30 seconds, 1000 rows | Set in `gateway/.env` |
 
-So one request can never use more than 40 rounds. Opening knowledge files counts as a round too.
+So one request can never use more than 40 rounds. Opening knowledge files and making charts count as
+rounds too.
 
 ### When each file is loaded
 
@@ -107,73 +113,153 @@ So one request can never use more than 40 rounds. Opening knowledge files counts
 | `AGENT.md` | Always. It is all the router sees |
 | `glossary.md`, `conventions.md` | Always, once the domain is picked |
 | `domains/<domain>/INDEX.md` | Only for the domains picked |
-| Metric definitions, table notes and cards, examples | Only when Claude opens them with `open_knowledge` |
+| Metric definitions, table notes and cards, examples | Only when the model opens them with `open_knowledge` |
 
-If no domain fits, the agent still replies, using the shared files. If the wrong one was picked, Claude
-can open the right `INDEX.md` itself.
+If no domain fits, the agent still replies, using the shared files. If the wrong one was picked, the
+model can open the right `INDEX.md` itself.
 
 To add a domain, create `knowledge/domains/<name>/INDEX.md` and add it to the index in `AGENT.md`. A
 test fails if a domain is missing from that index. No code change is needed.
+
+## Charts and tables
+
+The model decides whether a chart or table helps. A single number or a definition gets text only.
+
+- **Most kinds of chart.** `show_chart` takes a [Vega-Lite](https://vega.github.io/vega-lite/) specification, so
+  there is no fixed list. Lines, areas, bars (grouped, stacked, 100%), pies and donuts, scatter and bubble charts,
+  histograms, box plots, heat maps, trend lines, funnels, waterfalls, timelines, candlesticks, small panels and
+  several charts together all work. Maps, Sankey diagrams, treemaps and network graphs do not.
+- **No invented numbers.** The model names a query result, such as `r3`, and says how to draw it. The code
+  copies the rows from that result. A specification that brings its own data is refused.
+- **Errors go back to the model.** A wrong column, an invalid specification or more than six colours comes
+  back as an error it can fix in the next round.
+- **One look.** The page sets the colours, fonts and size, for light and dark. Every chart can be switched to
+  its table.
+
+## The web chat
+
+```mermaid
+flowchart LR
+    browser(["Browser"]) <-- "questions, steps,<br/>replies" --> ui
+    subgraph compose["Docker: project text-to-sql-agent, service chat-ui"]
+        ui["Web chat"] <--> agent["Agent"] <-- MCP --> gateway["Gateway"]
+    end
+    ui <-- "history" --> postgres[("Postgres<br/>analytics_agent")]
+    agent <-- "prompts,<br/>decisions" --> openai["OpenAI"]
+    gateway <-- "SELECT" --> starrocks[("StarRocks")]
+```
+
+- **How it got the answer.** A panel shows each step while the agent works: its reasoning, the files it read,
+  the queries and the check. It shows about ten steps and follows the newest; scroll up for earlier ones. It
+  folds up when the reply is there, and opens again with a click. Each query opens to show its SQL and first
+  20 rows.
+- **History.** Chats are kept in the database `analytics_agent`, in the metadata Postgres of e2e-data-platform.
+  Charts and tables are stored with their rows, so an old chat shows what was answered then. A follow-up
+  question sees the last 10 turns.
+- **An answer belongs to the server, not the page.** Close or reload the page and it carries on. If the server
+  stops, the question is marked as interrupted and can be asked again.
+- **No login.** Everyone who can open the page sees every chat, so it only listens on this computer.
+
+## Run it
+
+Needs Docker, and e2e-data-platform running with StarRocks. Run everything from the repository root.
+
+1. Set up the gateway with steps 1 to 3 in [gateway/README.md](../gateway/README.md#run-it). The agent
+   starts the gateway itself.
+2. Create the database for the chats. This also creates `agent/.env`:
+
+   ```bash
+   scripts/create_chat_database.sh
+   ```
+
+3. Put your OpenAI key in `agent/.env`, as `OPENAI_API_KEY=...`.
+4. Start the chat, then open <http://localhost:8091>:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+Run the last command again after a change to the code. A change to `knowledge/` or the metrics counts from
+the next question. After a change to `agent/.env`, run `docker compose restart`.
+
+Without Docker, with [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv run --project agent python -m agent.integrations.web     # the web chat; stop the one in Docker first
+uv run --project agent python -m agent "What was GMV last month, and what drove the change?"
+```
+
+The second one answers in the terminal, without history. The reply goes to stdout, with charts as plain
+tables. Progress goes to stderr.
+
+### Settings
+
+In `agent/.env`:
+
+| Setting | Default | |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | none, required | |
+| `OPENAI_MODEL` | `gpt-6.2-sol` | Any OpenAI model with reasoning, tools and structured output |
+| `OPENAI_REASONING_SUMMARY` | `detailed` | What the panel shows of the reasoning. `off` if OpenAI refuses summaries because your organization is not verified |
+| `CHAT_DATABASE_URL` | written by the script | Only for the web chat |
+| `CHAT_PORT` | `8091` | Only without Docker. In Docker: `CHAT_PORT=8095 docker compose up -d` |
+
+### What is sent to OpenAI
+
+The question, the last 10 turns of the chat, the knowledge files used and the query results. The requests ask
+OpenAI not to store them (`store=False`).
 
 ## Where the code is
 
 | Part | Job |
 | --- | --- |
-| `loop/graph.py` | The steps, the retry loop, and the model and limits |
-| `loop/prompts.py` | What Claude is told when it routes, queries and checks |
-| `loop/knowledge.py` | Loads a domain, and opens single files for Claude |
-| `loop/gateway.py` | Starts the gateway and connects to it over MCP |
-| `review/`, `integrations/` | Empty for now: high-stakes review, Slack and web |
-
-## Run it
-
-Needs [uv](https://docs.astral.sh/uv/). Run everything from the repository root.
-
-1. Give the agent access to Claude:
-
-   ```bash
-   ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
-   ```
-
-2. Set up the gateway with steps 1 to 3 in [gateway/README.md](../gateway/README.md#run-it). The agent
-   starts the gateway itself.
-3. Ask a question:
-
-   ```bash
-   uv run --project agent python -m agent "What was GMV last month, and what drove the change?"
-   ```
-
-The reply goes to stdout. Progress goes to stderr: the domain picked, and each attempt, round,
-tool call and check result.
-
-The question, the knowledge files used and the query results are sent to the Claude API.
+| `loop/graph.py` | The steps, the two loops and their limits |
+| `loop/prompts.py` | What the model is told when it routes, thinks and checks |
+| `loop/model.py` | The OpenAI model and its settings. The only file that knows the provider |
+| `loop/knowledge.py` | Loads a domain, and opens single files for the model |
+| `loop/gateway.py` | Starts the gateway and turns its MCP tools into LangChain tools |
+| `loop/display.py` | Checks charts and tables, and fills them from a query result |
+| `loop/history.py` | Puts the last turns of the chat in front of a question |
+| `loop/run.py` | Answers one question, start to finish. The terminal and the web chat both use it |
+| `integrations/` | Where people reach the agent. One folder for each place: `web/` today, Slack later |
+| `integrations/web/` | `app.py` the API, `runs.py` answers under way, `store.py` and `schema.sql` the history, `static/` the page |
+| `review/` | Empty for now: a second review for high-stakes answers |
 
 ## Test it
 
-The tests need a throwaway StarRocks. Wait about 30 seconds after the first command for it to start.
+The tests need a throwaway StarRocks and a throwaway Postgres. Without them, those tests are skipped. Wait
+about 30 seconds after the first two commands.
 
 ```bash
-docker run -d --name agent-sample -p 127.0.0.1:19030:9030 starrocks/allin1-ubuntu:4.1.8
-STARROCKS_TEST_PORT=19030 uv run --project agent python -m pytest agent/tests
+docker run -d --rm --name agent-sample -p 127.0.0.1:19030:9030 starrocks/allin1-ubuntu:4.1.8
+docker run -d --rm --name chat-sample -p 127.0.0.1:55439:5432 -e POSTGRES_PASSWORD=test postgres:18
+STARROCKS_TEST_PORT=19030 CHAT_TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:55439/postgres \
+  uv run --project agent python -m pytest agent/tests
+docker stop agent-sample chat-sample
 ```
 
-They run the real gateway on five sample subscriptions, with Claude's replies scripted. They check the
-flow, not how good Claude's answers are. That is the job of `evals/`. The sample data is not what `knowledge/`
-describes, so do not use it to try real questions.
+The model's replies are scripted, so the tests cost nothing and need no key. They check the flow, not how good
+the answers are. That is the job of `evals/`. The sample data is not what `knowledge/` describes, so do not
+use it to try real questions.
 
 Do not run them at the same time as the gateway tests on one StarRocks: those fail when anything else changes the server.
 
 ## Change it
 
-- **Limits, model, effort:** the constants at the top of `loop/graph.py`.
-- **How far Claude explores:** step 7 in `knowledge/AGENT.md`, and `ANALYST` in `loop/prompts.py`.
+- **Limits:** the constants at the top of `loop/graph.py`.
+- **Model:** `OPENAI_MODEL` in `agent/.env`. For another provider, `loop/model.py`.
+- **How far the model explores, and when it draws a chart:** step 7 in `knowledge/AGENT.md`, and `ANALYST` in
+  `loop/prompts.py`.
 - **What counts as a correct answer:** `CHECKER` in `loop/prompts.py`.
+- **The look of the page:** the tokens at the top of `integrations/web/static/chat.css`, copied from the
+  Marketplace Insights dashboard. Charts: `look()` in `chart.js`.
 - **Metrics and column descriptions:** `data/`, then `scripts/sync_knowledge.sh`.
 - **Traps, examples and business terms:** `knowledge/`. No code change is needed.
 
 ## Not done yet
 
-- **No memory.** Each request stands alone. After a clarifying question, the terminal command starts a
-  new run that includes the question and the user's reply.
-- **Routing is not measured.** `evals/routing/` is empty. The graph returns the picked `domains`, so
-  an eval can compare them with the expected ones.
+- **No users.** There is no login and all chats are shared. Every question uses the one account in
+  `gateway/.env`. Add a login before anyone else can reach the page.
+- **Quality is not measured.** `evals/` has no agent questions yet, and `evals/routing/` is empty. The `route`
+  step of each turn holds the picked domains, so an eval can compare them with the expected ones.
+- **Slack**, and the second review for high-stakes answers.

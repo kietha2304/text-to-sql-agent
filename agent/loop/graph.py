@@ -1,52 +1,60 @@
-"""The agent's workflow.
+"""The agent's workflow, as a LangGraph graph.
 
-pick_domain -> query_data -> check_answer -> respond
-                   ^               |
-                   +---- retry ----+   at most MAX_ATTEMPTS attempts
+pick_domain -> think <-> run_calls      at most MAX_ROUNDS rounds in one attempt
+                 |
+                 v
+            check_answer -> respond
+                 |
+                 +--> think again       at most MAX_ATTEMPTS attempts
 
-Inside query_data, Claude works in rounds: it sends queries, reads the results, and decides whether to
-look further. It gets at most MAX_ROUNDS rounds, and a round's queries run at the same time.
+In a round the model reads the results so far and either sends more calls, which run at the same
+time, or writes a draft. A separate check decides whether the user gets to see it.
 
-Each request stands alone: nothing is kept after the reply.
+The graph keeps nothing after the reply. Earlier questions of a chat come in as `history`.
+While it runs, it reports each step with the stream writer, so that a user can follow along.
 """
 
 import asyncio
 import datetime
 import json
 import logging
-from typing import Any, Literal, TypedDict
+import operator
+import time
+from collections.abc import Awaitable, Callable, Sequence
+from typing import Annotated, Any, Literal, TypedDict
 
-from anthropic import AsyncAnthropic
-from anthropic.lib.tools import BetaAsyncFunctionTool, ToolError
-from anthropic.types.beta import (
-    BetaMessage,
-    BetaMessageParam,
-    BetaToolResultBlockParam,
-    BetaToolUseBlock,
-)
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.tools import BaseTool, ToolException
+from langchain_openai import ChatOpenAI
+from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.prebuilt import ToolNode
+from langgraph.prebuilt.tool_node import ToolCallRequest, ToolInvocationError
 from pydantic import BaseModel, ValidationError, create_model
 
 from agent.errors import AgentError
+from agent.loop.display import (
+    Artifact,
+    artifacts,
+    is_display,
+    is_query_result,
+    missing_displays,
+    show_chart,
+    show_table,
+    split_reply,
+)
+from agent.loop.history import Turn, with_history
 from agent.loop.knowledge import GUIDE, list_domains, load_domains, load_files, open_knowledge
+from agent.loop.model import read_reasoning, read_reply, with_effort
 from agent.loop.prompts import ANALYST, CHECKER, OUT_OF_ROUNDS, ROUTER, with_knowledge
 
 log = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 5
-MAX_ROUNDS = 8  # rounds of tool calls in one attempt; after that Claude must reply
+MAX_ROUNDS = 8  # rounds of tool calls in one attempt; after that the model must reply
 MAX_PARALLEL = 8  # tool calls running at the same time, to protect the database
-
-MODEL_SETTINGS: dict[str, Any] = {
-    "model": "claude-opus-5-6",
-    "max_tokens": 16000,
-    "output_config": {"effort": "medium"},
-    "cache_control": {"type": "ephemeral"},
-    # If a safety filter declines a request by mistake, another model answers it.
-    "fallbacks": "default",
-    "betas": ["server-side-fallback-2026-07-01"],
-}
+PREVIEW_ROWS = 20  # rows of a result kept for the user to look at
 
 
 class Check(BaseModel):
@@ -56,93 +64,120 @@ class Check(BaseModel):
 
 class Reply(BaseModel):
     status: Literal["answer", "clarify", "no_answer"]
-    text: str
+    blocks: list[Artifact]  # text, charts and tables, in the order to show them
 
 
 class State(TypedDict, total=False):
     question: str
+    history: Sequence[Turn]
     domains: list[str]  # picked from the index in AGENT.md
     knowledge: str  # the files every later step starts with
-    messages: list[BetaMessageParam]  # the query_data conversation, across attempts
-    attempts: int
+    messages: Annotated[list[AnyMessage], operator.add]  # the request and all work on it
+    attempts: int  # counting the one under way
+    rounds: int  # used in this attempt
     draft: str
     check: Check
     reply: Reply
 
 
-def build_graph(claude: AsyncAnthropic, tools: list[BetaAsyncFunctionTool]) -> CompiledStateGraph:
-    all_tools = {tool.name: tool for tool in [open_knowledge, *tools]}
+def build_graph(model: ChatOpenAI, gateway_tools: Sequence[BaseTool]) -> CompiledStateGraph:
+    tools = [open_knowledge, *gateway_tools, show_chart, show_table]
     free_slot = asyncio.Semaphore(MAX_PARALLEL)
 
     async def pick_domain(state: State) -> State:
         """Route the request with the index in AGENT.md, then load only what it points to."""
+        report = get_stream_writer()
+        report({"id": "route", "type": "route", "status": "running"})
         today = datetime.datetime.now(datetime.UTC).date()
-        request = f"Today is {today:%A} {today} (UTC).\n\n{state['question']}"
+        request = with_history(
+            f"Today is {today:%A} {today} (UTC).\n\n{state['question']}", state.get("history", ())
+        )
         route = create_model("Route", domains=(list[Literal[*list_domains()]], ...))
         domains = (await decide(route, ROUTER, load_files([GUIDE]), request, effort="low")).domains
-        log.info("Domains: %s", ", ".join(domains) or "none fits")
+        report({"id": "route", "type": "route", "status": "done", "domains": domains})
         return {
             "domains": domains,
             "knowledge": load_domains(domains),
-            "messages": [{"role": "user", "content": request}],
-            "attempts": 0,
+            "messages": [HumanMessage(request)],
+            "attempts": 1,
+            "rounds": 0,
         }
 
-    async def query_data(state: State) -> State:
-        """Let Claude query, read the results and query again, until it has a draft reply."""
-        attempt = state["attempts"] + 1
-        log.info("Attempt %d of %d", attempt, MAX_ATTEMPTS)
-        messages = list(state["messages"])
-        for round_number in range(1, MAX_ROUNDS + 2):
-            out_of_rounds = round_number > MAX_ROUNDS
-            if out_of_rounds:
-                messages.append({"role": "user", "content": OUT_OF_ROUNDS})
-            message = await claude.beta.messages.create(
-                **MODEL_SETTINGS,
-                system=with_knowledge(ANALYST.format(max_rounds=MAX_ROUNDS), state["knowledge"]),
-                messages=messages,
-                tools=list(all_tools.values()),
-                tool_choice={"type": "none" if out_of_rounds else "auto"},
-            )
-            messages.append(message.to_param())
-            if message.stop_reason != "tool_use":
-                break
-            calls = [block for block in message.content if block.type == "tool_use"]
-            log.info("  round %d of %d", round_number, MAX_ROUNDS)
-            results = await asyncio.gather(*(run_tool(call) for call in calls))
-            messages.append({"role": "user", "content": results})
-        return {"attempts": attempt, "messages": messages, "draft": finished_text(message)}
+    async def think(state: State) -> State:
+        """Read the results so far, then ask for more calls or write a draft."""
+        step = {"id": f"think-{len(state['messages'])}", "type": "thinking"}
+        report = get_stream_writer()
+        report({**step, "status": "running"})
+        out_of_rounds = state["rounds"] >= MAX_ROUNDS
+        added: list[AnyMessage] = [HumanMessage(OUT_OF_ROUNDS)] if out_of_rounds else []
+        instructions = ANALYST.format(max_rounds=MAX_ROUNDS)
+        message = await model.bind_tools(
+            tools, tool_choice="none" if out_of_rounds else "auto"
+        ).ainvoke(
+            [
+                SystemMessage(with_knowledge(instructions, state["knowledge"])),
+                *state["messages"],
+                *added,
+            ]
+        )
+        report({**step, "status": "done", "text": read_reasoning(message)})
+        added.append(message)
+        if message.response_metadata.get("normalized_finish_reason") == "tool_call":
+            # Every call needs a result, including one whose arguments could not be read.
+            added += [
+                ToolMessage(
+                    "The arguments are not valid JSON.", tool_call_id=call["id"], status="error"
+                )
+                for call in message.invalid_tool_calls
+            ]
+            return {"messages": added, "rounds": state["rounds"] + 1, "draft": ""}
+        return {"messages": added, "draft": read_reply(message)}
 
-    async def run_tool(call: BetaToolUseBlock) -> BetaToolResultBlockParam:
-        """Run one call. Claude gets errors it can fix; a gateway that has stopped ends the run."""
-        result: BetaToolResultBlockParam = {"type": "tool_result", "tool_use_id": call.id}
+    async def run_call(
+        request: ToolCallRequest, execute: Callable[[ToolCallRequest], Awaitable[ToolMessage]]
+    ) -> ToolMessage:
+        """Run one call when a slot is free, report it, and give its result an id."""
+        call = request.tool_call
+        step = {"id": call["id"], "type": "call", "tool": call["name"], "input": call["args"]}
+        report = request.runtime.stream_writer
+        report({**step, "status": "running"})
         async with free_slot:
-            log.info("    %s %s", call.name, json.dumps(call.input))
-            try:
-                if call.name not in all_tools:
-                    raise ToolError(f"There is no tool {call.name!r}.")
-                return {**result, "content": await all_tools[call.name].call(call.input)}
-            except ToolError as error:
-                return {**result, "content": error.content, "is_error": True}
-            except ValueError as error:  # the input does not fit the tool
-                return {**result, "content": str(error), "is_error": True}
+            started = time.perf_counter()
+            message = await execute(request)
+        step["seconds"] = round(time.perf_counter() - started, 2)
+        if message.status == "error":
+            report({**step, "status": "error", "error": str(message.content)})
+            return message
+        name_result(message, call_number(request.state["messages"], call["id"]))
+        report({**step, "status": "done", "result": preview(message.artifact)})
+        return message
 
     async def check_answer(state: State) -> State:
         """Judge the draft with a separate call that sees only the evidence, not the reasoning."""
+        step = {"id": f"check-{state['attempts']}", "type": "check"}
+        report = get_stream_writer()
+        report({**step, "status": "running"})
         check = await judge(state)
-        log.info("  check: %s. %s", check.verdict, check.reason)
+        report({**step, "status": "done", "verdict": check.verdict, "reason": check.reason})
         if check.verdict != "retry":
             return {"check": check}
-        feedback: BetaMessageParam = {
-            "role": "user",
-            "content": f"A reviewer rejected that draft: {check.reason}\n\n"
-            "Fix this, querying again if needed, then write the full reply to the original request.",
+        feedback = (
+            f"A reviewer rejected that draft: {check.reason}\n\nFix this, querying again if needed, "
+            f"then write the full reply to the original request. You have {MAX_ROUNDS} new rounds."
+        )
+        return {
+            "check": check,
+            "messages": [HumanMessage(feedback)],
+            "attempts": state["attempts"] + 1,
+            "rounds": 0,
         }
-        return {"check": check, "messages": [*state["messages"], feedback]}
 
     async def judge(state: State) -> Check:
+        if missing := missing_displays(state["draft"], artifacts(state["messages"])):
+            reason = f"There is no chart or table {', '.join(missing)}. Make it, or leave it out."
+            return Check(verdict="retry", reason=reason)
         evidence = (
-            f"<request>\n{state['messages'][0]['content']}\n</request>\n\n"
+            f"<request>\n{state['messages'][0].content}\n</request>\n\n"
             f"<tool_calls>\n{describe_tool_calls(state['messages'])}\n</tool_calls>\n\n"
             f"<draft>\n{state['draft']}\n</draft>"
         )
@@ -155,35 +190,45 @@ def build_graph(claude: AsyncAnthropic, tools: list[BetaAsyncFunctionTool]) -> C
         content: str,
         effort: str = "medium",
     ) -> Output:
-        """Ask Claude for one decision in a fixed format, without tools."""
+        """Ask the model for one decision in a fixed format, without tools."""
+        decider = with_effort(model, effort).with_structured_output(
+            output, method="json_schema", include_raw=True
+        )
+        messages = [SystemMessage(with_knowledge(instructions, knowledge)), HumanMessage(content)]
         try:
-            message = await claude.beta.messages.parse(
-                **{**MODEL_SETTINGS, "output_config": {"effort": effort}},
-                system=with_knowledge(instructions, knowledge),
-                messages=[{"role": "user", "content": content}],
-                output_format=output,
-            )
+            answer = await decider.ainvoke(messages)
         except ValidationError as error:  # the reply was cut off in the middle of its JSON
-            raise AgentError("Claude stopped before finishing a decision.") from error
-        finished_text(message)
-        return message.parsed_output
+            raise AgentError("The model stopped before finishing a decision.") from error
+        if answer["parsed"] is None:
+            raise AgentError("The model did not give a decision.") from answer["parsing_error"]
+        return answer["parsed"]
 
     graph = StateGraph(State)
     graph.add_node(pick_domain)
-    graph.add_node(query_data)
+    graph.add_node(think)
+    graph.add_node(
+        "run_calls",
+        ToolNode(tools, handle_tool_errors=readable_error, awrap_tool_call=run_call),
+    )
     graph.add_node(check_answer)
     graph.add_node(respond)
     graph.add_edge(START, "pick_domain")
-    graph.add_edge("pick_domain", "query_data")
-    graph.add_edge("query_data", "check_answer")
+    graph.add_edge("pick_domain", "think")
+    graph.add_conditional_edges("think", run_or_check)
+    graph.add_edge("run_calls", "think")
     graph.add_conditional_edges("check_answer", retry_or_respond)
     graph.add_edge("respond", END)
-    return graph.compile()
+    most_steps = 3 + MAX_ATTEMPTS * (2 * MAX_ROUNDS + 2)
+    return graph.compile().with_config(recursion_limit=most_steps)
 
 
-def retry_or_respond(state: State) -> Literal["query_data", "respond"]:
-    if state["check"].verdict == "retry" and state["attempts"] < MAX_ATTEMPTS:
-        return "query_data"
+def run_or_check(state: State) -> Literal["run_calls", "check_answer"]:
+    return "check_answer" if state["draft"] else "run_calls"
+
+
+def retry_or_respond(state: State) -> Literal["think", "respond"]:
+    if state["check"].verdict == "retry" and state["attempts"] <= MAX_ATTEMPTS:
+        return "think"
     return "respond"
 
 
@@ -195,31 +240,48 @@ def respond(state: State) -> State:
             f"I could not get an answer I trust after {MAX_ATTEMPTS} attempts. "
             f"The last check found this problem: {check.reason}"
         )
-        return {"reply": Reply(status="no_answer", text=text)}
-    return {"reply": Reply(status=check.verdict, text=state["draft"])}
+        return {"reply": Reply(status="no_answer", blocks=[{"type": "text", "text": text}])}
+    displays = [found for found in artifacts(state["messages"]) if is_display(found)]
+    return {"reply": Reply(status=check.verdict, blocks=split_reply(state["draft"], displays))}
 
 
-def finished_text(message: BetaMessage) -> str:
-    """Return the message's text, or raise if Claude was cut off."""
-    if message.stop_reason != "end_turn":
-        raise AgentError(f"Claude stopped before finishing: {message.stop_reason}.")
-    return "\n\n".join(block.text for block in message.content if block.type == "text").strip()
+def readable_error(error: ToolException | ToolInvocationError | ValueError) -> str:
+    """Errors the model can fix. Any other, such as a gateway that has stopped, ends the run."""
+    return str(error)
 
 
-def describe_tool_calls(messages: list[BetaMessageParam]) -> str:
+def call_number(messages: Sequence[AnyMessage], call_id: str) -> int:
+    ids = [call["id"] for m in messages if isinstance(m, AIMessage) for call in m.tool_calls]
+    return len(ids) - ids[::-1].index(call_id)
+
+
+def name_result(message: ToolMessage, number: int) -> None:
+    """Give a query result or display an id, and tell the model what it is."""
+    if is_query_result(message.artifact):
+        message.artifact = {"id": f"r{number}", **message.artifact}
+        message.content = f"Result r{number}:\n{message.content}"
+    elif is_display(message.artifact):
+        message.artifact = {"id": f"d{number}", **message.artifact}
+        message.content = f"Ready. Put [[d{number}]] on a line of its own where it should appear."
+
+
+def preview(artifact: Any) -> Artifact | None:
+    """What the user can look at of a query result."""
+    if not is_query_result(artifact):
+        return None
+    return {**artifact, "rows": artifact["rows"][:PREVIEW_ROWS], "row_count": len(artifact["rows"])}
+
+
+def describe_tool_calls(messages: Sequence[AnyMessage]) -> str:
     """List every tool call with its result, for the checker."""
     calls: dict[str, str] = {}
     lines = []
     for message in messages:
-        if isinstance(message["content"], str):
-            continue
-        for block in message["content"]:
-            if message["role"] == "assistant" and block.type == "tool_use":
-                calls[block.id] = f"{block.name} {json.dumps(block.input)}"
-            elif message["role"] == "user" and block["type"] == "tool_result":
-                content = block["content"]
-                if not isinstance(content, str):
-                    content = "\n".join(part.get("text", "") for part in content)
-                label = "error" if block.get("is_error") else "result"
-                lines.append(f"{calls[block['tool_use_id']]}\n{label}: {content}")
+        if isinstance(message, AIMessage):
+            for call in message.tool_calls:
+                arguments = json.dumps(call["args"], ensure_ascii=False)
+                calls[call["id"]] = f"{call['name']} {arguments}"
+        elif isinstance(message, ToolMessage) and message.tool_call_id in calls:
+            label = "error" if message.status == "error" else "result"
+            lines.append(f"{calls[message.tool_call_id]}\n{label}: {message.content}")
     return "\n\n".join(lines) or "None."

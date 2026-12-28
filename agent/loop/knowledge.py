@@ -4,8 +4,7 @@ import difflib
 from collections.abc import Iterable
 from pathlib import Path
 
-from anthropic import beta_async_tool
-from anthropic.lib.tools import ToolError
+from langchain_core.tools import ToolException, tool
 
 ROOT = Path(__file__).resolve().parents[2]
 KNOWLEDGE = ROOT / "knowledge"
@@ -24,12 +23,12 @@ def load_files(names: Iterable[str], folder: Path = KNOWLEDGE) -> str:
 
 
 def load_domains(domains: Iterable[str], folder: Path = KNOWLEDGE) -> str:
-    """Return the shared files and each domain's index. Claude opens the rest when it needs it."""
+    """Return the shared files and each domain's index. The model opens the rest when it needs it."""
     return load_files([*SHARED, *(f"domains/{name}/INDEX.md" for name in domains)], folder)
 
 
-@beta_async_tool
-async def open_knowledge(path: str) -> str:
+@tool
+def open_knowledge(path: str) -> str:
     """Open one knowledge file that AGENT.md or an INDEX.md points to.
 
     Args:
@@ -44,5 +43,5 @@ async def open_knowledge(path: str) -> str:
     if path not in names:
         close = difflib.get_close_matches(path, names, n=3, cutoff=0.4)
         hint = f" Did you mean {', '.join(close)}?" if close else ""
-        raise ToolError(f"No knowledge file {path!r}.{hint}")
+        raise ToolException(f"No knowledge file {path!r}.{hint}")
     return load_files([path])

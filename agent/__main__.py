@@ -1,34 +1,56 @@
-"""Ask one question from the terminal: python -m agent "How many active customers do we have?" """
+"""Ask one question from the terminal: python -m agent "What was GMV last month?" """
 
 import argparse
 import asyncio
-import logging
+import json
 import sys
 from pathlib import Path
 
-import anthropic
+from dotenv import load_dotenv
 
 from agent.errors import AgentError
-from agent.loop.gateway import ENV_FILE, gateway_tools
-from agent.loop.graph import build_graph
+from agent.loop.display import as_text
+from agent.loop.gateway import ENV_FILE
+from agent.loop.history import Turn
+from agent.loop.knowledge import ROOT
+from agent.loop.run import Step, answer
 
 
 async def run(question: str, env_file: Path) -> None:
-    claude = anthropic.AsyncAnthropic()
-    if not (claude.api_key or claude.auth_token or claude.credentials):
-        raise AgentError("No Claude credentials. Run `ant auth login`, or set ANTHROPIC_API_KEY.")
-    async with claude, gateway_tools(env_file) as tools:
-        graph = build_graph(claude, tools)
-        while True:
-            reply = (await graph.ainvoke({"question": question}))["reply"]
-            print(reply.text)
-            if reply.status != "clarify" or not sys.stdin.isatty():
-                return
-            answer = input("\n> ").strip()
-            if not answer:
-                return
-            # The graph keeps nothing between runs, so the new request carries the exchange.
-            question = f"{question}\n\nYou asked: {reply.text}\nMy answer: {answer}"
+    history: list[Turn] = []
+    while True:
+        steps: dict[str, Step] = {}
+
+        def on_step(step: Step, steps: dict[str, Step] = steps) -> None:
+            steps[step["id"]] = step
+            if line := describe(step):
+                print(line, file=sys.stderr)
+
+        reply = await answer(question, history, on_step, env_file)
+        print(as_text(reply.blocks))
+        if reply.status != "clarify" or not sys.stdin.isatty():
+            return
+        history.append(
+            {"question": question, "blocks": reply.blocks, "steps": list(steps.values())}
+        )
+        question = input("\n> ").strip()
+        if not question:
+            return
+
+
+def describe(step: Step) -> str:
+    """One line of progress, or nothing for a step with nothing to say yet."""
+    if step["type"] == "call":
+        if step["status"] == "running":
+            return f"  {step['tool']} {json.dumps(step['input'], ensure_ascii=False)}"
+        return f"    error: {step['error']}" if step["status"] == "error" else ""
+    if step["status"] == "running":
+        return ""
+    if step["type"] == "route":
+        return f"Domains: {', '.join(step['domains']) or 'none fits'}"
+    if step["type"] == "check":
+        return f"Check: {step['verdict']}. {step['reason']}"
+    return step["text"]
 
 
 def main() -> None:
@@ -43,12 +65,10 @@ def main() -> None:
         help="gateway settings (default: gateway/.env)",
     )
     args = parser.parse_args()
-
-    logging.basicConfig(stream=sys.stderr, format="%(message)s")
-    logging.getLogger("agent").setLevel(logging.INFO)
+    load_dotenv(ROOT / "agent/.env")
     try:
         asyncio.run(run(args.question, args.gateway_env))
-    except (AgentError, anthropic.APIError) as error:
+    except AgentError as error:
         sys.exit(f"The agent stopped: {error}")
 
 

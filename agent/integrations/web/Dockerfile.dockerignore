@@ -1,0 +1,10 @@
+# Only the code goes into the image. Settings, passwords and knowledge are mounted when it runs.
+*
+!agent/
+!gateway/
+**/.env
+**/.env.*
+**/.venv
+**/.pytest_cache
+**/__pycache__
+**/tests

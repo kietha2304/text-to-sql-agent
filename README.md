@@ -1,6 +1,7 @@
 # analytics-agent
 
-An agent that answers analytics questions over governed data.
+An agent that answers analytics questions over governed data, with text, charts and tables. To start the web
+chat, see [agent/README.md](agent/README.md#run-it).
 
 ## Project structure
 
@@ -8,6 +9,7 @@ An agent that answers analytics questions over governed data.
 analytics-agent/
 ├── README.md
 ├── .gitignore                       # blocks CSV/Parquet under data/
+├── compose.yml                      # the web chat in Docker: service chat-ui
 │
 ├── data/                            # what the numbers mean (dbt)
 │   ├── README.md
@@ -43,9 +45,10 @@ analytics-agent/
 │   └── tests/
 │
 ├── agent/                           # model calls and conversation, no data credentials
-│   ├── loop/                        # runs the workflow, loads knowledge/
+│   ├── loop/                        # runs the workflow, loads knowledge/, makes charts and tables
 │   ├── review/                      # review pass for high-stakes answers
-│   ├── integrations/                # Slack, web
+│   ├── integrations/                # where people reach the agent
+│   │   └── web/                     # chat page, its API and the chat history
 │   └── tests/
 │
 ├── evals/
@@ -62,7 +65,8 @@ analytics-agent/
 ├── scripts/
 │   ├── sync_knowledge.sh            # run after any change in data/
 │   ├── build_table_cards.py         # data/ → knowledge/generated/
-│   └── check_queries.py             # runs every example and metric
+│   ├── check_queries.py             # runs every example and metric
+│   └── create_chat_database.sh      # run once: the database for the chat history
 │
 └── .github/
     ├── CODEOWNERS

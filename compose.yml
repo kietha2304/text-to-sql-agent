@@ -1,0 +1,40 @@
+# The web chat in Docker. It uses the databases of e2e-data-platform, so start that first.
+#
+#   docker compose up -d --build     then open http://localhost:8091
+name: text-to-sql-agent
+
+services:
+  chat-ui:
+    image: text-to-sql-agent/chat-ui:latest
+    build:
+      context: .
+      dockerfile: agent/integrations/web/Dockerfile
+    restart: unless-stopped
+    environment:
+      CHAT_HOST: 0.0.0.0
+      # The same databases as in the two .env files, by their names on this network.
+      CHAT_DATABASE_HOST: postgres-meta
+      CHAT_DATABASE_PORT: "5432"
+      STARROCKS_HOST: starrocks
+      STARROCKS_PORT: "9030"
+    ports:
+      # There is no login, so only this computer can open it.
+      - "127.0.0.1:${CHAT_PORT:-8091}:8091"
+    volumes:
+      # Mounted, not copied: passwords stay out of the image, and changed knowledge or metrics count
+      # from the next question. After a change to agent/.env, restart the service.
+      - ./agent/.env:/app/agent/.env:ro
+      - ./gateway/.env:/app/gateway/.env:ro
+      - ./knowledge:/app/knowledge:ro
+      - ./data/target:/app/data/target:ro
+    networks: [e2e]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  e2e:
+    name: edp_default
+    external: true

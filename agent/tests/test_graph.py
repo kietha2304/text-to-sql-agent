@@ -1,195 +1,174 @@
-"""Run the whole graph against the real gateway, with Claude's replies scripted.
+"""Run the whole graph with scripted model replies and made-up query results.
 
-The replies are fed in at the HTTP level, so the requests the SDK builds are real too.
+test_gateway.py covers the same path with the real gateway.
 """
 
 import asyncio
 import json
-import os
 
-import anyio
-import httpx2
 import pytest
-from anthropic import AsyncAnthropic, DefaultAsyncHttpxClient, beta_async_tool
+from langchain_core.tools import ToolException, tool
 
 from agent.errors import AgentError
 from agent.loop import graph as graph_module
-from agent.loop.gateway import gateway_tools
+from agent.loop.display import as_text
 from agent.loop.graph import MAX_ATTEMPTS, build_graph
-from agent.loop.knowledge import ROOT
+from agent.tests.scripted_model import (
+    Script, call, calls, checks, cut_off, picks, reply, says, text, thought,
+)  # fmt: skip
 
-DRAFT = "MRR is 60.50."
+DRAFT = "GMV was $30.50."
+MONTHS = {"columns": ["month", "gmv"], "rows": [["2026-10-01", "10.25"], ["2026-11-01", "30.50"]]}
+LINE = {
+    "mark": "line",
+    "encoding": {
+        "x": {"field": "month", "type": "temporal"},
+        "y": {"field": "gmv", "type": "quantitative"},
+    },
+}
 pytestmark = pytest.mark.anyio
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def anyio_backend():
     return "asyncio"
 
 
-@pytest.fixture(scope="session")
-async def tools(tmp_path_factory):
-    """One gateway for all tests: it is read-only and keeps nothing between calls."""
-    if "STARROCKS_TEST_PORT" not in os.environ:
-        pytest.skip("STARROCKS_TEST_PORT is not set")
-    folder = tmp_path_factory.mktemp("sample")
-    command = ["uv", "run", "--project", "gateway", "python", "-m", "agent.tests.sample_data"]
-    await anyio.run_process([*command, str(folder)], cwd=ROOT)
-    async with gateway_tools(folder / "gateway.env") as tools:
-        yield tools
+@tool(response_format="content_and_artifact")
+def run_sql(sql: str):
+    """Run a query."""
+    if "gmw" in sql:
+        raise ToolException("Unknown column gmw. Did you mean gmv?")
+    result = {**MONTHS, "truncated": False, "sql": sql}
+    return json.dumps(result), result
 
 
-def reply(*content, stop_reason="end_turn"):
-    return {
-        "id": "msg_1",
-        "type": "message",
-        "role": "assistant",
-        "model": "claude-opus-5-6",
-        "content": list(content),
-        "stop_reason": stop_reason,
-        "stop_sequence": None,
-        "usage": {"input_tokens": 1, "output_tokens": 1},
-    }
+async def ask(
+    script, question="What was GMV?", history=(), domains=("commercial",), tools=(run_sql,)
+):
+    """Return the reply, the steps shown to the user, and the requests. The first picks the domain."""
+    script = Script([picks(*domains), *script])
+    steps, state = {}, {}
+    graph = build_graph(script.model(), list(tools))
+    async for kind, data in graph.astream(
+        {"question": question, "history": history}, stream_mode=["custom", "values"]
+    ):
+        if kind == "custom":
+            steps[data["id"]] = data
+        else:
+            state = data
+    assert not script.left, "not every scripted reply was used"
+    return state["reply"], list(steps.values()), script.requests
 
 
-def says(text):
-    return reply({"type": "text", "text": text})
-
-
-def calls(tool, **arguments):
-    return calls_together((tool, arguments))
-
-
-def calls_together(*tools_and_arguments):
-    blocks = [
-        {"type": "tool_use", "id": f"toolu_{number}", "name": tool, "input": arguments}
-        for number, (tool, arguments) in enumerate(tools_and_arguments)
+def outputs(request):
+    return [
+        item["output"] for item in request["input"] if item.get("type") == "function_call_output"
     ]
-    return reply(*blocks, stop_reason="tool_use")
 
 
-def checks(verdict, reason="Because."):
-    return says(json.dumps({"verdict": verdict, "reason": reason}))
+async def test_answers_from_a_query_and_shows_the_evidence_to_the_checker():
+    script = [
+        reply(thought("I need GMV."), call("run_sql", {"sql": "SELECT gmv"})),
+        says(DRAFT),
+        checks("answer"),
+    ]
+    answer, steps, (route, first, second, check) = await ask(script)
 
-
-async def ask(tools, script, question="What is our MRR?", domains=("commercial",)):
-    """Return the reply and the requests that were sent to Claude. The first one picks the domain."""
-    script = iter([says(json.dumps({"domains": domains})), *script])
-    requests = []
-
-    def respond(request):
-        requests.append(json.loads(request.content))
-        return httpx2.Response(200, json=next(script))
-
-    http_client = DefaultAsyncHttpxClient(transport=httpx2.MockTransport(respond))
-    async with AsyncAnthropic(api_key="test", http_client=http_client) as claude:
-        state = await build_graph(claude, tools).ainvoke({"question": question})
-    assert next(script, None) is None, "not every scripted reply was used"
-    return state["reply"], requests
-
-
-async def test_answers_from_the_gateway_and_shows_the_evidence_to_the_checker(tools):
-    script = [calls("query_metrics", metrics=["mrr"]), says(DRAFT), checks("answer")]
-    answer, (_, first, second, check) = await ask(tools, script)
-
-    assert (answer.status, answer.text) == ("answer", DRAFT)
-    assert {tool["name"] for tool in first["tools"]} == {
-        "open_knowledge", "list_metrics", "query_metrics", "describe_table", "run_sql",
+    assert answer.status == "answer"
+    assert answer.blocks == [{"type": "text", "text": DRAFT}]
+    assert {t["name"] for t in first["tools"]} == {
+        "open_knowledge", "run_sql", "show_chart", "show_table",
     }  # fmt: skip
-    assert "Never guess a metric definition" in first["system"]  # AGENT.md
-    result = second["messages"][-1]["content"][0]
-    assert result["type"] == "tool_result" and "60.50" in result["content"][0]["text"]
+    assert "Never guess a metric definition" in json.dumps(first["input"][0])  # AGENT.md
+    assert outputs(second)[0].startswith("Result r1:\n") and "30.50" in outputs(second)[0]
+    assert any(item.get("encrypted_content") == "sealed" for item in second["input"])
 
     assert "tools" not in check
-    assert check["output_config"].keys() == {"effort", "format"}
-    evidence = check["messages"][0]["content"]
-    for expected in ["What is our MRR?", 'query_metrics {"metrics": ["mrr"]}', "60.50", DRAFT]:
+    evidence = check["input"][-1]["content"]
+    for expected in ["What was GMV?", 'run_sql {"sql": "SELECT gmv"}', "30.50", DRAFT]:
         assert expected in evidence
+    assert all(request["store"] is False for request in (route, first, second, check))
+    assert route["reasoning"]["effort"] == "low"
+
+    assert [step["type"] for step in steps] == ["route", "thinking", "call", "thinking", "check"]
+    assert steps[1]["text"] == "I need GMV."
+    assert steps[2]["status"] == "done" and steps[2]["result"]["row_count"] == 2
 
 
-async def test_only_the_picked_domain_is_loaded_and_other_files_are_opened_when_needed(tools):
+async def test_only_the_picked_domain_is_loaded_and_other_files_are_opened_when_needed():
     notes = "domains/commercial/tables/fct_orders.md"
     script = [calls("open_knowledge", path=notes), says(DRAFT), checks("answer")]
-    _, (route, first, second, check) = await ask(tools, script)
+    _, _, (route, first, second, check) = await ask(script)
 
-    allowed = route["output_config"]["format"]["schema"]["properties"]["domains"]["items"]
-    assert "commercial" in json.dumps(allowed)
-    assert '<file path="AGENT.md">' in route["system"] and 'INDEX.md">' not in route["system"]
+    assert "commercial" in json.dumps(route["text"]["format"]["schema"])
+    route_files, first_files = json.dumps(route["input"][0]), json.dumps(first["input"][0])
+    assert "AGENT.md" in route_files and 'INDEX.md\\\\\\">' not in route_files
+    assert "# Commercial" in first_files and "# Logistics" not in first_files
+    assert "It holds every order" not in first_files  # table notes
+    assert "It holds every order" in outputs(second)[0]
+    assert "It holds every order" in check["input"][-1]["content"]
 
-    assert '<file path="domains/commercial/INDEX.md">' in first["system"]
-    assert "It holds every order" not in first["system"]  # table notes
-    assert "It holds every order" in second["messages"][-1]["content"][0]["content"]
-    assert "It holds every order" in check["messages"][0]["content"]
 
-
-async def test_a_request_outside_every_domain_still_gets_a_reply(tools):
+async def test_a_request_outside_every_domain_still_gets_a_reply():
     script = [says("I only cover the marketplace."), checks("no_answer")]
-    answer, requests = await ask(tools, script, "What is the weather?", domains=())
+    answer, _, _ = await ask(script, "What is the weather?", domains=())
     assert answer.status == "no_answer"
-    assert 'INDEX.md">' not in requests[1]["system"]
 
 
-async def test_a_rejected_draft_goes_back_with_the_reason(tools):
+async def test_a_rejected_draft_goes_back_with_the_reason():
     script = [
-        says("About 60."), checks("retry", "No query was run."),
-        calls("query_metrics", metrics=["mrr"]), says(DRAFT), checks("answer"),
+        says("About 30."), checks("retry", "No query was run."),
+        calls("run_sql", sql="SELECT gmv"), says(DRAFT), checks("answer"),
     ]  # fmt: skip
-    answer, requests = await ask(tools, script)
+    answer, steps, requests = await ask(script)
 
-    assert answer.text == DRAFT
-    retry = requests[3]["messages"]
-    assert retry[1]["content"][0]["text"] == "About 60."  # it still sees its earlier work
-    assert "No query was run." in retry[2]["content"]
-
-
-async def test_a_tool_error_reaches_claude_so_it_can_correct_itself(tools):
-    script = [
-        calls("query_metrics", metrics=["mmr"]), calls("query_metrics", metrics=["mrr"]),
-        says(DRAFT), checks("answer"),
-    ]  # fmt: skip
-    _, requests = await ask(tools, script)
-
-    result = requests[2]["messages"][-1]["content"][0]
-    assert result["is_error"] and "Did you mean mrr" in result["content"][0]["text"]
-    assert "error: " in requests[4]["messages"][0]["content"]
+    assert as_text(answer.blocks) == DRAFT
+    assert "About 30." in json.dumps(requests[3]["input"])  # it still sees its earlier work
+    assert "No query was run." in requests[3]["input"][-1]["content"]
+    assert [step["verdict"] for step in steps if step["type"] == "check"] == ["retry", "answer"]
 
 
-async def test_gives_up_after_the_last_attempt_without_showing_the_draft(tools):
+async def test_gives_up_after_the_last_attempt_without_showing_the_draft():
     script = [says("Maybe 70."), checks("retry", "Not backed by a query.")] * MAX_ATTEMPTS
-    answer, requests = await ask(tools, script)
+    answer, _, requests = await ask(script)
 
     assert MAX_ATTEMPTS == 5
     assert len(requests) == 11
     assert answer.status == "no_answer"
-    assert "Maybe 70." not in answer.text and "Not backed by a query." in answer.text
+    assert "Not backed by a query." in as_text(answer.blocks)
+    assert "Maybe 70." not in as_text(answer.blocks)
 
 
 @pytest.mark.parametrize("verdict", ["clarify", "no_answer"])
-async def test_can_ask_the_user_or_say_the_data_cannot_answer(tools, verdict):
-    answer, _ = await ask(tools, [says("Which do you mean?"), checks(verdict)])
-    assert (answer.status, answer.text) == (verdict, "Which do you mean?")
+async def test_can_ask_the_user_or_say_the_data_cannot_answer(verdict):
+    answer, _, _ = await ask([says("Which do you mean?"), checks(verdict)])
+    assert (answer.status, as_text(answer.blocks)) == (verdict, "Which do you mean?")
 
 
-async def test_explores_in_rounds_and_one_failed_query_does_not_lose_the_others(tools):
-    by_month = {"metrics": ["mrr"], "group_by": ["subscription__started_on__month"]}
+async def test_explores_in_rounds_and_one_failed_query_does_not_lose_the_others():
     script = [
-        calls("query_metrics", metrics=["mrr"]),
-        calls_together(
-            ("query_metrics", by_month),
-            ("run_sql", {"sql": "DROP TABLE fct_subscriptions"}),
-            ("run_sql", {"sql": "SELECT count(*) AS n FROM fct_subscriptions"}),
+        reply(
+            call("run_sql", {"sql": "SELECT 1"}),
+            call("run_sql", {"sql": "SELECT gmw"}),
+            call("no_such_tool", {}),
+            call("open_knowledge", {"file": "AGENT.md"}),
+            call("run_sql", '{"sql": "SEL'),
         ),
+        calls("run_sql", sql="SELECT 2"),
         says(DRAFT),
         checks("answer"),
     ]
-    _, requests = await ask(tools, script)
+    _, steps, requests = await ask(script)
 
-    results = requests[3]["messages"][-1]["content"]
-    assert [r["tool_use_id"] for r in results] == ["toolu_0", "toolu_1", "toolu_2"]
-    month, refused, count = (r["content"][0]["text"] for r in results)
-    assert "2026-02-01" in month and "Only SELECT" in refused and '"rows":[[4]]' in count
-    assert [r.get("is_error", False) for r in results] == [False, True, False]
-    assert "2026-02-01" in requests[4]["messages"][0]["content"]  # the checker sees every round
+    bad_json, good, unknown_column, unknown_tool, bad_input = outputs(requests[2])
+    assert good.startswith("Result r1:")
+    assert "Did you mean gmv" in unknown_column
+    assert "no_such_tool" in unknown_tool and "path" in bad_input and "not valid JSON" in bad_json
+    assert outputs(requests[3])[-1].startswith("Result r5:")  # ids never repeat
+    assert [s["status"] for s in steps if s["type"] == "call"] == [
+        "done", "error", "error", "error", "done",
+    ]  # fmt: skip
 
 
 async def test_a_rounds_calls_run_at_the_same_time_up_to_the_limit(monkeypatch):
@@ -197,7 +176,7 @@ async def test_a_rounds_calls_run_at_the_same_time_up_to_the_limit(monkeypatch):
     pair = asyncio.Barrier(2)
     running, most = 0, 0
 
-    @beta_async_tool
+    @tool
     async def slow_query(name: str) -> str:
         """Finish only once another call is running too, so calls made in turn would time out."""
         nonlocal running, most
@@ -208,42 +187,79 @@ async def test_a_rounds_calls_run_at_the_same_time_up_to_the_limit(monkeypatch):
         running -= 1
         return f"result {name}"
 
-    together = calls_together(*(("slow_query", {"name": name}) for name in "abcd"))
-    _, requests = await ask([slow_query], [together, says(DRAFT), checks("answer")])
+    together = reply(*(call("slow_query", {"name": name}) for name in "abcd"))
+    _, _, requests = await ask([together, says(DRAFT), checks("answer")], tools=[slow_query])
 
     assert most == 2
-    results = requests[2]["messages"][-1]["content"]
-    assert [r["content"] for r in results] == ["result a", "result b", "result c", "result d"]
+    assert outputs(requests[2]) == ["result a", "result b", "result c", "result d"]
 
 
-async def test_out_of_rounds_claude_must_reply_with_what_it_has(tools, monkeypatch):
+async def test_out_of_rounds_the_model_must_reply_with_what_it_has(monkeypatch):
     monkeypatch.setattr(graph_module, "MAX_ROUNDS", 2)
-    script = [calls("list_metrics"), calls("list_metrics"), says(DRAFT), checks("answer")]
-    answer, (_, first, second, last, _) = await ask(tools, script)
+    query = calls("run_sql", sql="SELECT 1")
+    script = [query, calls("run_sql", sql="SELECT 2"), says(DRAFT), checks("answer")]
+    answer, _, (_, first, second, last, _) = await ask(script)
 
-    assert answer.text == DRAFT
-    assert "at most 2 rounds" in first["system"]
-    assert [r["tool_choice"]["type"] for r in (first, second, last)] == ["auto", "auto", "none"]
-    assert "You have no rounds left" in last["messages"][-1]["content"]
+    assert as_text(answer.blocks) == DRAFT
+    assert "at most 2 rounds" in json.dumps(first["input"][0])
+    assert [r["tool_choice"] for r in (first, second, last)] == ["auto", "auto", "none"]
+    assert "You have no rounds left" in last["input"][-1]["content"]
 
 
-async def test_calls_claude_gets_wrong_come_back_as_errors(tools):
+async def test_a_chart_shows_the_query_result_where_the_reply_puts_it():
     script = [
-        calls_together(("no_such_tool", {}), ("open_knowledge", {"file": "AGENT.md"})),
-        says(DRAFT),
+        calls("run_sql", sql="SELECT 1"),
+        calls("show_chart", result="r1", title="GMV by month", spec=LINE),
+        says("It tripled.\n\n[[d2]]\n\nNovember was the best month."),
         checks("answer"),
     ]
-    _, requests = await ask(tools, script)
-    unknown, bad_input = requests[2]["messages"][-1]["content"]
-    assert unknown["is_error"] and "no_such_tool" in unknown["content"]
-    assert bad_input["is_error"] and "path" in bad_input["content"]
+    answer, _, requests = await ask(script)
+
+    before, chart, after = answer.blocks
+    assert (before["text"], after["text"]) == ("It tripled.", "November was the best month.")
+    assert (chart["type"], chart["title"], chart["spec"]) == ("chart", "GMV by month", LINE)
+    assert chart["rows"] == [["2026-10-01", 10.25], ["2026-11-01", 30.5]]  # numbers, not text
+    assert "[[d2]]" in outputs(requests[3])[-1]
 
 
-async def test_a_cut_off_reply_is_never_used(tools):
-    cut_off = {**says("MRR is 6"), "stop_reason": "max_tokens"}
-    with pytest.raises(AgentError, match="max_tokens"):
-        await ask(tools, [cut_off])
+async def test_a_chart_that_was_never_made_is_sent_back_without_asking_the_checker():
+    script = [says("Look:\n\n[[d9]]"), says(DRAFT), checks("answer")]
+    answer, _, requests = await ask(script)
+    assert as_text(answer.blocks) == DRAFT
+    assert "no chart or table d9" in requests[2]["input"][-1]["content"]
 
-    cut_off_check = {**says('{"verdict": "answer", "rea'), "stop_reason": "max_tokens"}
-    with pytest.raises(AgentError, match="before finishing a decision"):
-        await ask(tools, [says(DRAFT), cut_off_check])
+
+async def test_a_follow_up_comes_with_the_conversation():
+    history = [{
+        "question": "What was GMV?",
+        "blocks": [
+            {"type": "text", "text": DRAFT},
+            {"type": "chart", "title": "GMV by month", "spec": LINE, "truncated": False, **MONTHS},
+        ],
+        "steps": [
+            {"type": "call", "tool": "run_sql", "input": {"sql": "SELECT gmv"}, "status": "done"},
+            {"type": "call", "tool": "run_sql", "input": {"sql": "SELECT gmw"}, "status": "error"},
+        ],
+    }]  # fmt: skip
+    script = [says(DRAFT), checks("answer")]
+    _, _, requests = await ask(script, "And by market?", history)
+    for request in requests:  # the router, the analyst and the checker
+        sent = request["input"][1]["content"]
+        for expected in [
+            "What was GMV?",
+            DRAFT,
+            "[chart: GMV by month]",
+            "SELECT gmv",
+            "And by market?",
+        ]:
+            assert expected in sent
+        assert "SELECT gmw" not in sent
+
+
+async def test_a_cut_off_reply_is_never_used():
+    with pytest.raises(AgentError, match="length"):
+        await ask([cut_off("GMV was 3")])
+    with pytest.raises(AgentError, match="decision"):
+        await ask([says(DRAFT), cut_off('{"verdict": "answer", "rea')])
+    with pytest.raises(AgentError, match="empty"):
+        await ask([reply(text(""))])

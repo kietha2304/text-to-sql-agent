@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Analytics agent</title>
+  <!-- No icon file: an empty one stops the browser asking for /favicon.ico. -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/chat.css">
+  <!-- Before the first paint, so a folded sidebar does not open and shut on every load. -->
+  <script src="/static/fold.js"></script>
+  <!-- The only things loaded from outside. Pinned and checked against their hash. Without them,
+       charts show as tables and Markdown as plain text. -->
+  <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/vega@6.4.6/build/vega.min.js"
+          integrity="sha384-HS3Nswt4ochZIyaRyOexVo9UqEKgCfZrUDOW5x60YaRX9vlaQr/7IWPz9gPbH86I"></script>
+  <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/vega-lite@6.4.1/build/vega-lite.min.js"
+          integrity="sha384-QtG7pnWvq1Tk0Rcvl53B1TEVw7U1PUqfciCz3XMUqSmi1fNpJwiv5ml+m5NeOOzH"></script>
+  <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/vega-embed@8.0.1/build/vega-embed.min.js"
+          integrity="sha384-dMEwTVB5mQmqlvej+yVMb2DLjzVCip3MCQ5w5FL5XWeyzBMEXt0TZF2d2CNVmZBW"></script>
+  <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/marked@18.4.4/lib/marked.umd.js"
+          integrity="sha384-jNEnTuqSGgoM4cVRjeXME34uTqvv20hwdAqBzDjqmbTZwzOIJeKLFnuBpgC8yIYU"></script>
+  <script defer crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/dompurify@3.5.2/dist/purify.min.js"
+          integrity="sha384-Zde7GXYEqivtf6MDEdlJYlSvFw8HvMuFNe97MxA/ZaALvsMNSB/+vUheqcIZyTlL"></script>
+  <script type="module" src="/static/chat.js"></script>
+</head>
+<body>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-head">
+      <a class="brand" href="/" title="New chat">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-4.5 4v-4H4zM8.500 12.500V11M12 12.500V8.500M15.500 12.500V10"/></svg>
+        <span class="brand-name">Analytics agent</span>
+      </a>
+      <button type="button" id="sidebar-toggle" class="icon-button" aria-controls="sidebar">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM9.5 5v14"/></svg>
+      </button>
+    </div>
+    <a class="new-chat" id="new-chat" href="/" title="New chat">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span>New chat</span>
+    </a>
+    <nav id="chats" class="chats" aria-label="Your chats"></nav>
+    <p class="demo-note">Internal demo without a login. Anyone who can open this page sees every chat.</p>
+  </aside>
+
+  <div class="content">
+    <header class="chat-head" id="chat-head" hidden><h1 id="chat-title"></h1></header>
+    <main id="chat">
+      <section class="chooser" id="chooser" hidden>
+        <h1>What do you want to know?</h1>
+        <p class="muted">Ask about orders, sellers, marketing, ads, logistics, finance or support.</p>
+        <ul class="chooser-list" id="examples"></ul>
+      </section>
+      <div id="turns"></div>
+    </main>
+    <form class="composer" id="composer">
+      <div class="composer-box">
+        <textarea id="question" rows="1" maxlength="4000" placeholder="Ask about the data" aria-label="Your question"></textarea>
+        <button type="submit" id="send" class="send" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+        <button type="button" id="stop" class="send" aria-label="Stop" title="Stop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M8 8h8v8H8z"/></svg></button>
+      </div>
+      <p class="composer-note" id="composer-note" role="status"></p>
+    </form>
+  </div>
+
+  <dialog id="delete-dialog" aria-labelledby="delete-title">
+    <form method="dialog">
+      <h2 id="delete-title">Delete this chat?</h2>
+      <p id="delete-text" class="muted"></p>
+      <div class="dialog-buttons">
+        <button value="cancel" class="pill">Cancel</button>
+        <button value="delete" class="pill pill-strong">Delete</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
