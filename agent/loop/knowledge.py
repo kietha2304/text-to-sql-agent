@@ -9,7 +9,7 @@ from langchain_core.tools import ToolException, tool
 ROOT = Path(__file__).resolve().parents[2]
 KNOWLEDGE = ROOT / "knowledge"
 GUIDE = "AGENT.md"  # the workflow and the index of domains
-SHARED = [GUIDE, "glossary.md", "conventions.md"]  # these apply to every domain
+SHARED = [GUIDE, "GLOSSARY.md", "CONVENTIONS.md"]  # these apply to every domain
 
 
 def list_domains(folder: Path = KNOWLEDGE) -> list[str]:
@@ -32,7 +32,7 @@ def open_knowledge(path: str) -> str:
     """Open one knowledge file that AGENT.md or an INDEX.md points to.
 
     Args:
-        path: Path from the knowledge folder, such as generated/metrics.md.
+        path: Path from the knowledge folder, such as domains/commercial/tables/fct_orders.md.
     """
     # Only listed files can be opened, so a path cannot lead outside the folder.
     names = [
@@ -41,7 +41,8 @@ def open_knowledge(path: str) -> str:
         if file.suffix in {".md", ".sql"}
     ]
     if path not in names:
-        close = difflib.get_close_matches(path, names, n=3, cutoff=0.4)
-        hint = f" Did you mean {', '.join(close)}?" if close else ""
+        any_case = {name.lower(): name for name in names}
+        close = difflib.get_close_matches(path.lower(), any_case, n=3, cutoff=0.4)
+        hint = f" Did you mean {', '.join(any_case[name] for name in close)}?" if close else ""
         raise ToolException(f"No knowledge file {path!r}.{hint}")
     return load_files([path])

@@ -15,5 +15,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Check that every table has notes and every link works
+      - name: Check that the indexes are complete and every link works
         run: python scripts/build_table_cards.py --check

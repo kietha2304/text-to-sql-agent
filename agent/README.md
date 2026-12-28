@@ -52,14 +52,13 @@ path for a question about sales:
 ```mermaid
 flowchart TD
     question([Question]) --> guide["AGENT.md<br/>index of domains"]
-    guide -- "router picks the domain" --> index["domains/commercial/INDEX.md<br/>with glossary.md and conventions.md"]
-    index --> plan{"What to look<br/>up this round?"}
+    guide -- "router picks the domain" --> index["domains/commercial/INDEX.md<br/>with GLOSSARY.md and CONVENTIONS.md"]
+    index -- "what each metric means,<br/>which table to use" --> plan{"What to look<br/>up this round?"}
 
-    plan -- "a metric fits" --> metrics["generated/metrics/commercial.md<br/>what the metric means"]
-    plan -- "only a table fits" --> notes["tables/fct_orders.md: traps<br/>generated/fct_orders.md: columns"]
+    plan -- "a metric fits" --> query[["query_metrics<br/>several at the same time"]]
+    plan -- "only a table fits" --> notes["domains/commercial/tables/fct_orders.md<br/>traps and columns"]
     plan -- "not covered" --> missing["Say what is missing"]
 
-    metrics --> query[["list_metrics, query_metrics<br/>several at the same time"]]
     notes --> sql[["describe_table, run_sql<br/>several at the same time"]]
 
     query --> read["Read the results together:<br/>what do they show?"]
@@ -71,7 +70,7 @@ flowchart TD
 
     classDef file fill:#fff4d6,stroke:#b7860b,color:#222
     classDef tool fill:#dcebff,stroke:#2f6fbf,color:#222
-    class guide,index,metrics,notes file
+    class guide,index,notes file
     class query,sql tool
 ```
 
@@ -82,8 +81,8 @@ Two examples:
 | | What was GMV last month? | Which categories are low on stock? |
 | --- | --- | --- |
 | `AGENT.md` | GMV is in `commercial` | Stock is in `logistics` |
-| `INDEX.md` | The `gmv` metric fits | No metric covers stock, but a table and an example do |
-| Opened next | `metrics/commercial.md`: confirmed orders that were not cancelled | Notes on `fct_inventory_levels`: it includes stock that cannot be bought |
+| `INDEX.md` | The `gmv` metric fits: confirmed orders that were not cancelled | No metric covers stock, but a table and an example do |
+| Opened next | Nothing: the index says what the metric counts | Notes on `fct_inventory_levels`: it includes stock that cannot be bought |
 | Tool call | `query_metrics` with `gmv` by `metric_time__month` | `run_sql` on active variants, by category |
 | Possible next round | Two queries at once: GMV by market, and buyers, orders and AOV against the month before | What will run out first, at the sales of the last 30 days |
 
@@ -111,9 +110,9 @@ rounds too.
 | Files | Loaded |
 | --- | --- |
 | `AGENT.md` | Always. It is all the router sees |
-| `glossary.md`, `conventions.md` | Always, once the domain is picked |
+| `GLOSSARY.md`, `CONVENTIONS.md` | Always, once the domain is picked |
 | `domains/<domain>/INDEX.md` | Only for the domains picked |
-| Metric definitions, table notes and cards, examples | Only when the model opens them with `open_knowledge` |
+| Table notes, examples and the SQL of a metric | Only when the model opens them with `open_knowledge` |
 
 If no domain fits, the agent still replies, using the shared files. If the wrong one was picked, the
 model can open the right `INDEX.md` itself.

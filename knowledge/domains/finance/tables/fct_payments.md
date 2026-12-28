@@ -15,3 +15,27 @@ For why and when payments fail. For how buyers pay, `fct_checkouts` is easier: o
 
 `checkout_id` to `fct_checkouts`. Do not join prepaid payments to `fct_orders` on `checkout_id` and add up `amount`: a checkout with
 several orders repeats it (over 60% too high when tried). `order_id` works only for cash on delivery. `payment_method_id` to `dim_payment_methods`.
+
+<!-- Columns: written by scripts/build_table_cards.py -->
+## Columns
+
+One row per payment attempt. A prepaid checkout is paid once for all its orders, possibly after failed attempts. With cash on delivery each order is paid on its own, to the courier. payment_date is the day of the attempt, in the market's time zone.
+
+| Column | Description |
+| --- | --- |
+| `payment_id` | bigint. Primary key. |
+| `checkout_id` | bigint. Checkout the payment is for. |
+| `order_id` | bigint. Order the payment is for, when it is cash on delivery. Null for a prepaid payment, which covers the whole checkout. |
+| `user_id` | bigint. The buyer, from the checkout. |
+| `market_code` | varchar. Market the purchase was made in. |
+| `currency_code` | varchar. Currency of the amount. |
+| `payment_method_id` | bigint. How the buyer paid. |
+| `payment_method_type` | varchar. Kind of that payment method: cod (cash on delivery), e_wallet, card, bank_transfer or pay_later. |
+| `payment_status` | varchar. pending, succeeded, failed, or expired when the buyer never paid. |
+| `is_successful` | boolean. True when the attempt succeeded. |
+| `failure_reason` | varchar. Why the attempt failed, for example insufficient_funds or bank_declined. Null unless failed. |
+| `amount` | decimal(16, 2). Amount of the attempt, in the market's currency. |
+| `amount_usd` | decimal(26, 2). amount in US dollars, at the exchange rate of payment_date. |
+| `payment_date` | date. Calendar day the attempt was made. |
+| `attempted_at` | datetime. When the attempt was made. |
+<!-- End of columns -->

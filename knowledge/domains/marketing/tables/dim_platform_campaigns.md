@@ -16,3 +16,22 @@ One row per campaign and market: 11.11 is one row in each market. Sales are not 
 ## Joins
 
 `campaign_id` to `fct_order_items` and `fct_campaign_enrolments`. Filter lines on `is_confirmed AND NOT is_cancelled`.
+
+<!-- Columns: written by scripts/build_table_cards.py -->
+## Columns
+
+One row per sales event run by the marketplace in a market, such as 9.9, 11.11 and payday sales, with how many shops and variants are enrolled in it. start_date and end_date are in the market's time zone.
+
+| Column | Description |
+| --- | --- |
+| `campaign_id` | bigint. Primary key. |
+| `market_code` | varchar. Market the campaign runs in. |
+| `campaign_name` | varchar. Name shown to buyers, for example 11.11 Big Sale. |
+| `campaign_type` | varchar. double_day (9.9, 11.11 and the like), payday, brand_day or flash_sale. |
+| `starts_at` | datetime. When the campaign opens. |
+| `ends_at` | datetime. When the campaign closes. |
+| `start_date` | date. Calendar day the campaign opens. |
+| `end_date` | date. Calendar day the campaign closes. |
+| `enrolled_variants` | bigint. Variants shops have enrolled in the campaign and the platform has approved. 0 when none. |
+| `enrolled_shops` | bigint. Different shops with at least one approved variant in the campaign. 0 when none. |
+<!-- End of columns -->

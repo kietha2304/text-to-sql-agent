@@ -12,3 +12,26 @@ One row per voucher a user saved. For totals per voucher, `dim_vouchers` already
 ## Joins
 
 `voucher_id` to `dim_vouchers`, `user_id` to `dim_buyers` with a left join: users who never ordered are not in it.
+
+<!-- Columns: written by scripts/build_table_cards.py -->
+## Columns
+
+One row per voucher saved to a user's wallet. It is then used on an order or left to expire. The market is the one the voucher is valid in, and claim_date is in its time zone.
+
+| Column | Description |
+| --- | --- |
+| `voucher_claim_id` | bigint. Primary key. |
+| `voucher_id` | bigint. Voucher claimed. |
+| `user_id` | bigint. User who claimed it. |
+| `market_code` | varchar. Market the voucher is valid in. |
+| `issuer_type` | varchar. platform or shop: who issued the voucher and pays for the discount. |
+| `shop_id` | bigint. Shop that issued the voucher. Null for a platform voucher. |
+| `voucher_type` | varchar. fixed_amount off, percentage off, or free_shipping. |
+| `claim_status` | varchar. claimed, used on an order, or expired unused. |
+| `is_used` | boolean. True when the voucher was used on an order. |
+| `is_expired` | boolean. True when the voucher expired unused. |
+| `claim_date` | date. Calendar day the user claimed the voucher. |
+| `claimed_at` | datetime. When the user claimed the voucher. |
+| `used_at` | datetime. When it was used. Null until then. |
+| `days_to_use` | double. Days from claim to use, to one decimal. Null for a voucher not used. |
+<!-- End of columns -->

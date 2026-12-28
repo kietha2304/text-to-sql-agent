@@ -13,3 +13,23 @@ Stock at this moment. There is no history here.
 ## Joins
 
 `variant_id` to `dim_variants`, `product_id` to `dim_products` (market and category), `fulfilment_centre_id` to `dim_fulfilment_centres`.
+
+<!-- Columns: written by scripts/build_table_cards.py -->
+## Columns
+
+One row per variant and place: the stock on hand now, in the seller's own stock or in a fulfilment centre. A variant kept in several places has several rows: add them up for the variant's stock. This is the position now, not a history: the changes are in fct_inventory_movements.
+
+| Column | Description |
+| --- | --- |
+| `inventory_level_id` | bigint. Primary key. |
+| `variant_id` | bigint. Variant the stock is of. |
+| `product_id` | bigint. Product the variant belongs to. Null while the variant is missing from dim_variants. |
+| `shop_id` | bigint. Shop that lists the product. Null while the variant is missing from dim_variants. |
+| `fulfilment_centre_id` | bigint. Fulfilment centre holding the stock. Null when the seller holds it. |
+| `held_by` | varchar. seller when the seller holds the stock, fulfilment_centre when the marketplace does. |
+| `quantity_on_hand` | int. Units available to sell now. |
+| `reorder_point` | int. Level at or below which the seller centre warns that stock is running low. |
+| `stock_status` | varchar. out_of_stock when no unit is left, low_stock when the quantity is at or below the reorder point, in_stock otherwise. |
+| `stock_value_at_price` | decimal(25, 2). Units on hand times the variant's current selling price, in the currency of the shop's market. A sales value, not a cost: the platform does not know what the goods cost the seller. Null while the variant is missing from dim_variants. |
+| `updated_at` | datetime. When the level last changed. |
+<!-- End of columns -->

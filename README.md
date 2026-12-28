@@ -25,14 +25,14 @@ analytics-agent/
 │
 ├── knowledge/                       # what the agent reads
 │   ├── AGENT.md                     # workflow + domain index, always loaded
-│   ├── glossary.md
-│   ├── conventions.md               # default filters, money, dates
-│   ├── domains/                     # commercial, finance, growth, marketing, ads,
-│   │   └── commercial/              #   logistics, sellers, support
-│   │       ├── INDEX.md             # which table answers which question
-│   │       ├── tables/*.md          # traps and business meaning
-│   │       └── examples/*.sql       # verified queries
-│   └── generated/                   # tables, metrics and their SQL from data/, never hand-edited
+│   ├── GLOSSARY.md
+│   ├── CONVENTIONS.md               # default filters, money, dates
+│   └── domains/                     # commercial, finance, growth, marketing, ads,
+│       └── commercial/              #   logistics, sellers, support
+│           ├── INDEX.md             # where to look: metrics, examples, tables
+│           ├── metrics/*.sql        # the SQL behind each metric, written from data/
+│           ├── tables/*.md          # traps and business meaning, with the columns from data/
+│           └── examples/*.sql       # verified queries
 │
 ├── gateway/                         # MCP server, the only way to reach data
 │   ├── server.py                    # starts the MCP server and registers the tools
@@ -64,7 +64,7 @@ analytics-agent/
 │
 ├── scripts/
 │   ├── sync_knowledge.sh            # run after any change in data/
-│   ├── build_table_cards.py         # data/ → knowledge/generated/
+│   ├── build_table_cards.py         # data/ → metrics and columns in knowledge/
 │   ├── check_queries.py             # runs every example and metric
 │   └── create_chat_database.sh      # run once: the database for the chat history
 │

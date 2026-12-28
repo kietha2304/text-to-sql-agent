@@ -10,3 +10,22 @@
 ## Joins
 
 `logistics_channel_id` to `fct_shipments` and `fct_orders`. On an order it is what the buyer chose, even if nothing shipped.
+
+<!-- Columns: written by scripts/build_table_cards.py -->
+## Columns
+
+One row per delivery service a buyer can choose in a market: a carrier at a service level.
+
+| Column | Description |
+| --- | --- |
+| `logistics_channel_id` | bigint. Primary key. |
+| `market_code` | varchar. Market the service delivers in. |
+| `carrier_name` | varchar. Name of the carrier. |
+| `service_level` | varchar. economy, standard, express, same_day, or cross_border for parcels shipped from another country. |
+| `channel_name` | varchar. Carrier name and service level joined by a space, for labels. |
+| `supports_cod` | boolean. True when the carrier collects cash on delivery. |
+| `is_platform_owned` | boolean. True for the marketplace's own delivery arm. |
+| `min_days` | int. Fastest delivery the service promises, in days after pickup. |
+| `max_days` | int. Slowest delivery the service promises, in days after pickup. A parcel that takes longer is not on time. |
+| `is_active` | boolean. False once the service is no longer offered. |
+<!-- End of columns -->

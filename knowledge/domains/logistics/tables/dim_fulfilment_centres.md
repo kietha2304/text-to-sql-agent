@@ -9,3 +9,18 @@
 ## Joins
 
 `fulfilment_centre_id` to `fct_shipments`, `fct_inventory_levels` and `fct_inventory_movements`. It is null there when the seller holds or ships the goods.
+
+<!-- Columns: written by scripts/build_table_cards.py -->
+## Columns
+
+One row per fulfilment centre: the marketplace's own warehouses, which store and ship stock for shops that use fulfilment by the platform.
+
+| Column | Description |
+| --- | --- |
+| `fulfilment_centre_id` | bigint. Primary key. |
+| `market_code` | varchar. Market the centre serves. |
+| `fulfilment_centre_code` | varchar. Short code used on labels, for example FC-VN-HCM. |
+| `fulfilment_centre_name` | varchar. Full name of the centre. |
+| `city` | varchar. City where the centre is. |
+| `is_active` | boolean. False once the centre is closed. |
+<!-- End of columns -->

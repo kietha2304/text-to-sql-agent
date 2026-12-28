@@ -13,3 +13,23 @@ One row per keyword and ad, so the same term appears once for every ad that bids
 ## Joins
 
 `ad_keyword_id` to `fct_ad_clicks`. To `fct_search_keywords_daily`, group both sides by `market_code`, `keyword` and period first.
+
+<!-- Columns: written by scripts/build_table_cards.py -->
+## Columns
+
+One row per search term a search ad bids on, with the ad's campaign, shop, market and product. One ad is one product in one campaign.
+
+| Column | Description |
+| --- | --- |
+| `ad_keyword_id` | bigint. Primary key. |
+| `ad_id` | bigint. Search ad the keyword belongs to. |
+| `ad_campaign_id` | bigint. Campaign the ad belongs to. |
+| `shop_id` | bigint. Shop that runs and pays for the campaign. |
+| `market_code` | varchar. Market that shop sells in. |
+| `product_id` | bigint. Product the ad promotes. |
+| `keyword` | varchar. Search term bid on, in lower case so that it matches the terms buyers search. |
+| `match_type` | varchar. broad (searches containing or close to the term) or exact. |
+| `bid_amount` | decimal(14, 2). Most the seller pays for a click from this keyword, in the market's currency. |
+| `keyword_status` | varchar. active or paused. |
+| `created_at` | datetime. When the keyword was added. |
+<!-- End of columns -->

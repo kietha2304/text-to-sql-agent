@@ -5,7 +5,7 @@ from agent.loop.knowledge import KNOWLEDGE, list_domains, load_domains, open_kno
 
 
 def test_one_domain_does_not_load_another(tmp_path):
-    for name in ["AGENT.md", "glossary.md", "conventions.md"]:
+    for name in ["AGENT.md", "GLOSSARY.md", "CONVENTIONS.md"]:
         (tmp_path / name).write_text(name)
     for domain in ["billing", "support"]:
         (tmp_path / "domains" / domain / "tables").mkdir(parents=True)
@@ -14,7 +14,7 @@ def test_one_domain_does_not_load_another(tmp_path):
 
     assert list_domains(tmp_path) == ["billing", "support"]
     text = load_domains(["billing"], tmp_path)
-    assert "glossary.md" in text and "conventions.md" in text and "billing index" in text
+    assert "GLOSSARY.md" in text and "CONVENTIONS.md" in text and "billing index" in text
     assert "support" not in text and "notes" not in text
 
 
@@ -25,9 +25,11 @@ def test_every_domain_is_in_the_index_the_router_reads():
 
 
 def test_opens_only_knowledge_files():
-    assert "# Metrics" in open_knowledge.invoke({"path": "generated/metrics.md"})
-    with pytest.raises(ToolException, match="Did you mean generated/metrics.md"):
-        open_knowledge.invoke({"path": "../../generated/metrics.md"})
+    path = "domains/commercial/INDEX.md"
+    assert "# Commercial\n" in open_knowledge.invoke({"path": path})
+    for wrong in [f"../../{path}", path.lower()]:
+        with pytest.raises(ToolException, match=f"Did you mean {path}"):
+            open_knowledge.invoke({"path": wrong})
     for path in ["../gateway/.env", "/etc/hosts", "."]:
         with pytest.raises(ToolException, match="No knowledge file"):
             open_knowledge.invoke({"path": path})

@@ -33,7 +33,7 @@ def main():
     knowledge = ROOT / "knowledge"
     for kind, pattern in {
         "examples": "domains/*/examples/*.sql",
-        "metrics": "generated/metrics/*/*.sql",
+        "metrics": "domains/*/metrics/*.sql",
     }.items():
         start = time.monotonic()
         paths = sorted(knowledge.glob(pattern))

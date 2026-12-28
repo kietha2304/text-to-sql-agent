@@ -1,6 +1,6 @@
 # Conventions
 
-These apply to every domain. A table's card or notes win when they say otherwise.
+These apply to every domain. A table's notes win when they say otherwise.
 
 ## Which table to use
 

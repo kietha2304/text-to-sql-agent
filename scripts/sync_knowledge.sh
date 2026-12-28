@@ -7,10 +7,10 @@ cd "$(dirname "$0")/.."
 echo "1/4 Building and testing the views"
 uv run --project data dbt build --project-dir data --profiles-dir data --quiet
 
-echo "2/4 Writing knowledge/generated/ and the metrics in each INDEX.md"
+echo "2/4 Writing the metrics and columns in each domain of knowledge/"
 uv run --project gateway python scripts/build_table_cards.py
 
-echo "3/4 Checking that every table has notes and every link works"
+echo "3/4 Checking that the indexes are complete and every link works"
 uv run --project gateway python scripts/build_table_cards.py --check
 
 echo "4/4 Running every example and metric"
