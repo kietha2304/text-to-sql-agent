@@ -19,6 +19,10 @@ log = logging.getLogger(__name__)
 
 Answer = Callable[[str, Sequence[Turn], Callable[[Step], None]], Awaitable[Reply]]
 ANSWERED = {"answer", "clarify", "no_answer"}
+# What went wrong is only in the server's log: it names the software behind the agent.
+FAILED = [
+    {"type": "text", "text": "Something went wrong, so this was not answered. Please try again."}
+]
 
 
 class Run:
@@ -59,11 +63,11 @@ class Runs:
         except asyncio.CancelledError:
             status, blocks = run.if_cancelled
         except AgentError as error:
-            status, blocks = "failed", [{"type": "text", "text": str(error)}]
+            log.error("Turn %s failed: %s", turn["id"], error)
+            status, blocks = "failed", FAILED
         except Exception:
             log.exception("Turn %s failed", turn["id"])
-            text = "Something went wrong. The server's log has the details."
-            status, blocks = "failed", [{"type": "text", "text": text}]
+            status, blocks = "failed", FAILED
         steps = [step for step in run.steps.values() if step["status"] != "running"]
         try:
             finished = await self.store.finish_turn(turn["id"], status, blocks, steps)

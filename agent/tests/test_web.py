@@ -88,7 +88,8 @@ async def test_a_chat_is_answered_followed_and_kept_after_a_restart():
             assert events[-1]["turn"]["blocks"] == [{"type": "text", "text": "Re: What was\nGMV?"}]
 
         failed = (await browser.ask("fail", first["conversation_id"])).json()
-        assert (await browser.follow(failed))[-1]["turn"]["status"] == "failed"
+        turn = (await browser.follow(failed))[-1]["turn"]
+        assert turn["status"] == "failed" and "OpenAI" not in turn["blocks"][0]["text"]
         second = (await browser.ask("And by market?", first["conversation_id"])).json()
         await browser.follow(second)
         assert agent.histories == [[], ["What was\nGMV?"], ["What was\nGMV?"]]  # not the failed one

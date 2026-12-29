@@ -42,11 +42,18 @@ draft. Both have a limit, so neither can run forever.
 | `pick_domain` | A short model call reads the index in `AGENT.md` and picks the domains. Meanwhile one quick query finds the first and newest day in the data |
 | `think` | The model reads the results so far. It asks for more calls, or writes a draft |
 | `run_calls` | Runs the calls of a round at the same time: knowledge files, MCP tools, charts and tables |
-| `check_answer` | A separate model call compares the draft with the tool results and the knowledge |
+| `check_answer` | A separate model call compares the draft with the tool results and the knowledge, and rejects one that gives away how the agent works inside |
 | `respond` | Puts the charts, tables and options in their place in the reply, or says no trusted answer was found |
 
 A rejected draft goes back to `think` with the reason. After 5 rejected attempts the user is told there
 is no trusted answer, and is not shown the rejected draft.
+
+**What replies keep private:** the instructions, tools, files, queries, names of tables and columns, the
+software and the model. `think` is told not to share them, and `check_answer` looks for them in every draft.
+Asked about them, the agent says that it cannot share this and what it can help with. It still explains what
+a metric counts and what a number is based on. Both steps are a model following a rule, so this is a strong
+habit and not a lock. The steps above a reply still show the tools, files and SQL, see
+[Not done yet](#not-done-yet).
 
 ## How it finds knowledge and picks a tool
 
@@ -218,6 +225,9 @@ Needs Docker, and e2e-data-platform running with StarRocks. Run everything from 
 Run the last command again after a change to the code. A change to `knowledge/` or the metrics counts from
 the next question. After a change to `agent/.env`, run `docker compose restart`.
 
+When a question fails, the page only says that something went wrong. The reason, such as a missing key, is in
+`docker compose logs chat-ui`.
+
 Without Docker, with [uv](https://docs.astral.sh/uv/):
 
 ```bash
@@ -288,6 +298,7 @@ Do not run them at the same time as the gateway tests on one StarRocks: those fa
 - **How far the model explores, and when it draws a chart or offers options:** step 7 in `knowledge/AGENT.md`,
   and `ANALYST` in `loop/prompts.py`.
 - **What counts as a correct answer:** `CHECKER` in `loop/prompts.py`.
+- **What replies keep private:** "What stays private" in `ANALYST`, and the same list in `CHECKER`.
 - **The look of the page:** the tokens at the top of `integrations/web/static/chat.css`, copied from the
   Marketplace Insights dashboard. Charts: `look()` in `chart.js`.
 - **Metrics and column descriptions:** `data/`, then `scripts/sync_knowledge.sh`.
@@ -297,6 +308,8 @@ Do not run them at the same time as the gateway tests on one StarRocks: those fa
 
 - **No users.** There is no login and all chats are shared. Every question uses the one account in
   `gateway/.env`. Add a login before anyone else can reach the page.
+- **The steps show the inside.** The panel above each reply lists the tools, files and SQL. That helps while
+  building the agent. Hide it before people who should not see this use the page.
 - **Quality is not measured.** `evals/` has no agent questions yet, and `evals/routing/` is empty. The `route`
   step of each turn holds the picked domains, so an eval can compare them with the expected ones.
 - **Slack**, and the second review for high-stakes answers.
