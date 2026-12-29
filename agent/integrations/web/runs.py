@@ -14,6 +14,7 @@ from agent.integrations.web.store import INTERRUPTED, Row, Store
 from agent.loop.graph import Reply
 from agent.loop.history import Turn
 from agent.loop.run import Step
+from agent.loop.tracing import in_conversation
 
 log = logging.getLogger(__name__)
 
@@ -58,7 +59,8 @@ class Runs:
         try:
             earlier = await self.store.turns(turn["conversation_id"])
             history = [each for each in earlier if each["status"] in ANSWERED]
-            reply = await self.answer(turn["question"], history, run.add_step)
+            with in_conversation(turn["conversation_id"], turn["id"]):
+                reply = await self.answer(turn["question"], history, run.add_step)
             status, blocks = reply.status, reply.blocks
         except asyncio.CancelledError:
             status, blocks = run.if_cancelled

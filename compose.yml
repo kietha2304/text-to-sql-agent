@@ -1,7 +1,11 @@
-# The web chat in Docker. It uses the databases of e2e-data-platform, so start that first.
+# The web chat and Langfuse in Docker. They use the databases of e2e-data-platform, so start that first.
 #
-#   docker compose up -d --build     then open http://localhost:8091
+#   docker compose up -d --build     then open http://localhost:8091 for the chat, http://localhost:3000 for Langfuse
 name: text-to-sql-agent
+
+include:
+  # Shows how the agent answered each question.
+  - infra/deploy/langfuse/compose.yml
 
 services:
   chat-ui:
@@ -17,6 +21,8 @@ services:
       CHAT_DATABASE_PORT: "5432"
       CLICKHOUSE_HOST: clickhouse
       CLICKHOUSE_PORT: "8123"
+      # Traces are sent only if agent/.env has the keys.
+      LANGFUSE_BASE_URL: http://langfuse-web:3000
     ports:
       # There is no login, so only this computer can open it.
       - "127.0.0.1:${CHAT_PORT:-8091}:8091"

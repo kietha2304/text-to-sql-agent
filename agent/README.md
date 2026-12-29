@@ -184,8 +184,11 @@ the terminal they are a plain list, and you type the answer.
 ```mermaid
 flowchart LR
     browser(["Browser"]) <-- "questions, steps,<br/>replies" --> ui
-    subgraph compose["Docker: project text-to-sql-agent, service chat-ui"]
-        ui["Web chat"] <--> agent["Agent"] <-- MCP --> gateway["Gateway"]
+    subgraph compose["Docker: project text-to-sql-agent"]
+        subgraph chat["Service chat-ui"]
+            ui["Web chat"] <--> agent["Agent"] <-- MCP --> gateway["Gateway"]
+        end
+        agent -- "traces" --> langfuse["Langfuse"]
     end
     ui <-- "history" --> postgres[("Postgres<br/>analytics_agent")]
     agent <-- "prompts,<br/>decisions" --> openai["OpenAI"]
@@ -204,6 +207,28 @@ flowchart LR
   stops, the question is marked as interrupted and can be asked again.
 - **No login.** Everyone who can open the page sees every chat, so it only listens on this computer.
 
+## Traces
+
+[Langfuse](https://langfuse.com) shows afterwards how each question was answered: every step, the exact
+instructions and replies of each model call, every query with its result, how long each took, and the tokens and
+cost. It is for the people who build the agent. Nothing about it is shown in the chat.
+
+- **One trace for each question**, called `question`. The traces of one chat are together under **Sessions**.
+- **Two scores on each trace:** `reply` (`answer`, `clarify`, `no_answer`, `failed` or `stopped`) and `attempts`,
+  how many drafts it took. Filter on them to find what went wrong.
+- **An answer never depends on it.** Traces are sent in the background. If Langfuse is stopped, the agent works the
+  same and those traces are lost.
+- **They stay on this computer**, in the Postgres, ClickHouse and RustFS of e2e-data-platform. They hold questions,
+  SQL and results, and no passwords.
+- **Nothing deletes them.** Deleting a chat leaves its traces. Remove those in Langfuse itself.
+
+It starts with the chat, see [Run it](#run-it). Open <http://localhost:3000> and sign in with `LOGIN_EMAIL` and
+`LOGIN_PASSWORD` from `infra/deploy/langfuse/.env`. It takes about 1 GB of memory. To free it:
+
+```bash
+docker compose stop langfuse-web langfuse-worker langfuse-redis     # docker compose up -d starts it again
+```
+
 ## Run it
 
 Needs Docker, and e2e-data-platform running with ClickHouse. Run everything from the repository root.
@@ -216,15 +241,21 @@ Needs Docker, and e2e-data-platform running with ClickHouse. Run everything from
    scripts/create_chat_database.sh
    ```
 
-3. Put your OpenAI key in `agent/.env`, as `OPENAI_API_KEY=...`.
-4. Start the chat, then open <http://localhost:8091>:
+3. Create the places where Langfuse keeps the [traces](#traces). This also adds its keys to `agent/.env`:
+
+   ```bash
+   scripts/create_langfuse_stores.sh
+   ```
+
+4. Put your OpenAI key in `agent/.env`, as `OPENAI_API_KEY=...`.
+5. Start everything, then open the chat at <http://localhost:8091>:
 
    ```bash
    docker compose up -d --build
    ```
 
 Run the last command again after a change to the code. A change to `knowledge/` or the metrics counts from
-the next question. After a change to `agent/.env`, run `docker compose restart`.
+the next question. After a change to `agent/.env`, run `docker compose restart chat-ui`.
 
 When a question fails, the page only says that something went wrong. The reason, such as a missing key, is in
 `docker compose logs chat-ui`.
@@ -249,6 +280,7 @@ In `agent/.env`:
 | `OPENAI_MODEL` | `gpt-6.2-sol` | Any OpenAI model with reasoning, tools and structured output |
 | `OPENAI_REASONING_SUMMARY` | `detailed` | What the panel shows of the reasoning. `off` if OpenAI refuses summaries because your organization is not verified |
 | `CHAT_DATABASE_URL` | written by the script | Only for the web chat |
+| `LANGFUSE_BASE_URL`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | written by the script | Where to send [traces](#traces). If one is missing, none are sent |
 | `CHAT_PORT` | `8091` | Only without Docker. In Docker: `CHAT_PORT=8095 docker compose up -d` |
 
 ### What is sent to OpenAI
@@ -269,6 +301,7 @@ OpenAI not to store them (`store=False`).
 | `loop/display.py` | Checks charts and tables, fills them from a query result, and takes the options out of a draft |
 | `loop/history.py` | Puts the last turns of the chat in front of a question |
 | `loop/run.py` | Answers one question, start to finish. The terminal and the web chat both use it |
+| `loop/tracing.py` | Sends what happened to Langfuse. The only file that knows it |
 | `integrations/` | Where people reach the agent. One folder for each place: `web/` today, Slack later |
 | `integrations/web/` | `app.py` the API, `runs.py` answers under way, `store.py` and `schema.sql` the history, `static/` the page |
 | `review/` | Empty for now: a second review for high-stakes answers |
@@ -300,6 +333,7 @@ Do not run them at the same time as the gateway tests on one ClickHouse: those f
 - **How far the model explores, and when it draws a chart or offers options:** step 7 in `knowledge/AGENT.md`,
   and `ANALYST` in `loop/prompts.py`.
 - **What counts as a correct answer:** `CHECKER` in `loop/prompts.py`.
+- **What a trace holds:** `loop/tracing.py`.
 - **What replies keep private:** "What stays private" in `ANALYST`, and the same list in `CHECKER`.
 - **The look of the page:** the tokens at the top of `integrations/web/static/chat.css`, copied from the
   Marketplace Insights dashboard. Charts: `look()` in `chart.js`.

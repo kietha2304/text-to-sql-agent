@@ -5,6 +5,7 @@ import asyncio
 import json
 import sys
 from pathlib import Path
+from uuid import uuid4
 
 from dotenv import load_dotenv
 
@@ -14,6 +15,7 @@ from agent.loop.gateway import ENV_FILE
 from agent.loop.history import Turn
 from agent.loop.knowledge import ROOT
 from agent.loop.run import Step, answer
+from agent.loop.tracing import in_conversation
 
 
 async def run(question: str, env_file: Path) -> None:
@@ -68,7 +70,8 @@ def main() -> None:
     args = parser.parse_args()
     load_dotenv(ROOT / "agent/.env")
     try:
-        asyncio.run(run(args.question, args.gateway_env))
+        with in_conversation(uuid4()):
+            asyncio.run(run(args.question, args.gateway_env))
     except AgentError as error:
         sys.exit(f"The agent stopped: {error}")
 

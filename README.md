@@ -9,7 +9,7 @@ chat, see [agent/README.md](agent/README.md#run-it).
 analytics-agent/
 ├── README.md
 ├── .gitignore                       # blocks CSV/Parquet under data/
-├── compose.yml                      # the web chat in Docker: service chat-ui
+├── compose.yml                      # everything that runs in Docker: the web chat and Langfuse
 │
 ├── data/                            # what the numbers mean (dbt)
 │   ├── README.md
@@ -60,12 +60,14 @@ analytics-agent/
 │   ├── policies/                    # storage and database access rules
 │   ├── sandbox/                     # per-session query engine image
 │   └── deploy/
+│       └── langfuse/compose.yml     # Langfuse: shows how each question was answered
 │
 ├── scripts/
 │   ├── sync_knowledge.sh            # run after any change in data/
 │   ├── build_table_cards.py         # data/ → metrics and columns in knowledge/
 │   ├── check_queries.py             # runs every example and metric
-│   └── create_chat_database.sh      # run once: the database for the chat history
+│   ├── create_chat_database.sh      # run once: the database for the chat history
+│   └── create_langfuse_stores.sh    # run once: where Langfuse keeps the traces
 │
 └── .github/
     ├── CODEOWNERS
