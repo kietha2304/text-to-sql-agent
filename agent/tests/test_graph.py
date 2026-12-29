@@ -13,6 +13,7 @@ from agent.errors import AgentError
 from agent.loop import graph as graph_module
 from agent.loop.display import as_text
 from agent.loop.graph import MAX_ATTEMPTS, build_graph
+from agent.loop.history import MAX_ROWS, MAX_TURNS, last_turns, reusable
 from agent.tests.scripted_model import (
     Script, call, calls, checks, cut_off, picks, reply, says, text, thought,
 )  # fmt: skip
@@ -34,12 +35,20 @@ def anyio_backend():
     return "asyncio"
 
 
+def loaded(orders):
+    return {
+        "columns": ["first_day", "newest_day", "orders"],
+        "rows": [["2025-12-28", "2026-12-28", orders]],
+        "truncated": False,
+        "sql": "",
+    }
+
+
 @tool(response_format="content_and_artifact")
 def run_sql(sql: str):
     """Run a query."""
     if "newest_day" in sql:
-        days = {"columns": ["first_day", "newest_day"], "rows": [["2025-12-28", "2026-12-28"]]}
-        return "", {**days, "truncated": False, "sql": sql}
+        return "", loaded(orders=100)
     if "gmw" in sql:
         raise ToolException("Unknown column gmw. Did you mean gmv?")
     result = {**MONTHS, "truncated": False, "sql": sql}
@@ -327,6 +336,104 @@ async def test_a_follow_up_comes_with_the_conversation():
         ]:
             assert expected in sent
         assert "SELECT gmw" not in sent
+
+
+async def turn(script, question, history=(), **more):
+    """Ask, and return the turn as the web chat saves it, with the requests."""
+    answer, steps, requests = await ask(script, question, history, **more)
+    saved = {"question": question, "blocks": answer.blocks, "steps": steps}
+    return json.loads(json.dumps(saved)), requests
+
+
+async def first_turn():
+    script = [
+        calls("run_sql", sql="SELECT gmv"),
+        calls("show_chart", result="r1", title="GMV by month", spec=LINE),
+        says("It tripled.\n\n[[d2]]"),
+        checks("answer"),
+    ]
+    return (await turn(script, "How did GMV develop?"))[0]
+
+
+async def test_what_was_found_before_answers_a_later_question_without_a_query():
+    first = await first_turn()
+    script = [says("Still tripled.\n\n[[t1d2]]"), checks("answer")]
+    second, (route, think, check) = await turn(script, "How did GMV develop?", [first])
+
+    assert not [step for step in second["steps"] if step["type"] == "call"]
+    shown = second["blocks"][1]
+    assert (shown["id"], shown["spec"], shown["rows"]) == (
+        "t1d2", LINE, [["2026-10-01", 10.25], ["2026-11-01", 30.5]],
+    )  # fmt: skip
+    for request in (think, check):
+        sent = request["input"][1]["content"]
+        assert "Result t1r1:\nmonth | gmv\n2026-10-01 | 10.25\n2026-11-01 | 30.50\n" in sent
+        assert "[chart t1d2: GMV by month] from result t1r1" in sent
+        assert sent.count("2026-10-01") == 1  # the rows are paid for once
+    assert "2026-10-01" not in route["input"][1]["content"]
+
+    # The third question draws the result of the first in another way, and shows its chart again.
+    bars = {**LINE, "mark": "bar"}
+    script = [
+        calls("show_chart", result="t1r1", title="GMV in bars", spec=bars),
+        says("[[d1]]\n\n[[t1d2]]"),
+        checks("answer"),
+    ]
+    third, (_, think, *_) = await turn(script, "As bars?", [first, second])
+    assert think["input"][1]["content"].count("[chart t1d2: GMV by month] from result t1r1") == 2
+    assert [(block["id"], block["spec"]) for block in third["blocks"]] == [
+        ("d1", bars), ("t1d2", LINE),
+    ]  # fmt: skip
+    version = first["steps"][0]["version"]
+    found = {each["id"]: each for each in reusable([first, second, third], version)}
+    assert set(found) == {"t1r1", "t1d2", "t3d1"}
+    assert found["t3d1"]["result"] == "t1r1"
+
+
+async def test_after_a_new_load_what_was_found_before_is_queried_again():
+    @tool(response_format="content_and_artifact")
+    def run_sql(sql: str):
+        """Run a query."""
+        return ("", loaded(orders=101)) if "newest_day" in sql else ("", {**MONTHS, "sql": sql})
+
+    first = await first_turn()
+    script = [
+        says("Still tripled.\n\n[[t1d2]]"),
+        calls("show_chart", result="t1r1", title="GMV by month", spec=LINE),
+        says(DRAFT),
+        checks("answer"),
+    ]
+    _, (_, think, again, last, _) = await turn(script, "And now?", [first], tools=[run_sql])
+    sent = think["input"][1]["content"]
+    assert "t1r1" not in sent and "t1d2" not in sent
+    assert "It tripled." in sent and "[chart: GMV by month]" in sent  # still there to refer to
+    assert "no chart or table t1d2" in again["input"][-1]["content"]
+    assert "There is no result 't1r1'" in outputs(last)[0]
+
+
+def test_only_whole_results_of_the_last_turns_are_used_again():
+    def asked(rows, row_count=None, version="v"):
+        result = {"id": "r1", "columns": ["n"], "rows": [[1]] * rows, "truncated": False}
+        call = {"type": "call", "tool": "run_sql", "input": {}, "status": "done"}
+        return {
+            "question": "?",
+            "blocks": [],
+            "steps": [
+                {"type": "route", "version": version},
+                {**call, "result": {**result, "row_count": row_count or rows}},
+                {**call, "status": "error"},
+            ],
+        }
+
+    def ids(history, version="v"):
+        return [each["id"] for each in reusable(history, version)]
+
+    assert MAX_TURNS == 20
+    assert ids([asked(1)] * 25) == [f"t{number}r1" for number in range(25, 5, -1)]
+    assert [number for number, _ in last_turns([asked(1)] * 25)] == list(range(6, 26))
+    assert ids([asked(1), asked(100, row_count=101), asked(1, version="older")]) == ["t1r1"]
+    assert ids([asked(1), asked(MAX_ROWS), asked(1)]) == ["t3r1", "t1r1"]
+    assert ids([asked(1, version="")], version="") == []  # the dates could not be read
 
 
 async def test_a_cut_off_reply_is_never_used():

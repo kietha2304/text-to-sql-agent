@@ -6,6 +6,7 @@ import { markdown } from './blocks.js';
 import { duration, el, fill, plural, resultTable } from './page.js';
 
 const QUERIES = ['query_metrics', 'run_sql'];
+const SHOWN_ROWS = 20; // more are kept, for the agent to use again
 const isQuery = (step) => step.type === 'call' && QUERIES.includes(step.tool);
 const words = (name) => name.replaceAll('__', ' ').replaceAll('_', ' ');
 const list = (names) => (names?.length ? names.map(words).join(', ') : '');
@@ -142,6 +143,6 @@ function drawCall(step) {
     // The metric query's own SQL, which the gateway wrote.
     !step.input.sql && result?.sql && el('details', { class: 'call' }, el('summary', {}, 'SQL it became'), el('pre', {}, result.sql)),
     error && el('p', { class: 'problem' }, error),
-    result?.rows.length > 0 && resultTable(result),
-    result?.row_count > result?.rows.length && el('p', { class: 'note' }, `The first ${result.rows.length} of ${plural(result.row_count, 'row')}.`));
+    result?.rows.length > 0 && resultTable({ ...result, rows: result.rows.slice(0, SHOWN_ROWS) }),
+    result?.row_count > SHOWN_ROWS && el('p', { class: 'note' }, `The first ${SHOWN_ROWS} of ${plural(result.row_count, 'row')}.`));
 }

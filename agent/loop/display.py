@@ -8,13 +8,13 @@ The model writes them at the end of its reply, so they cost no round of their ow
 """
 
 import re
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Mapping
 from typing import Annotated, Any, Literal
 
 import altair
 from jsonschema import ValidationError
 from langchain.tools import ToolRuntime
-from langchain_core.messages import AnyMessage, ToolMessage
+from langchain_core.messages import ToolMessage
 from langchain_core.tools import ToolException, tool
 from pydantic import BaseModel, Field
 
@@ -28,9 +28,11 @@ MAX_COLOURS = 6  # the page has no more that can be told apart
 NUMBER = re.compile(r"-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?")
 OPTIONS = "[[options]]"
 OPTION = re.compile(r"(?:[-*•]|\d+[.)])\s+(?P<label>[^|]*[^|\s])\s*(?:\|\s*(?P<detail>.*))?")
-PLACEHOLDER = re.compile(r"[ \t]*\[\[(d\d+)\]\][ \t]*")
+PLACEHOLDER = re.compile(r"[ \t]*\[\[((?:t\d+)?d\d+)\]\][ \t]*")
 
-ResultId = Annotated[str, Field(description="Id of a query result, such as r3")]
+ResultId = Annotated[
+    str, Field(description="Id of a query result, such as r3, or t2r3 from earlier")
+]
 Title = Annotated[str, Field(description="Short heading that says what is shown, with the unit")]
 
 
@@ -60,13 +62,14 @@ def show_chart(
     and width, and shows the values on hover. Leave out "height" unless the chart needs a special
     one.
     """
-    found = find_result(runtime.state["messages"], result)
+    found = find_result(runtime.state, result)
     spec = {key: value for key, value in spec.items() if key not in SET_BY_THE_PAGE}
     check_spec(spec, found["columns"])
     check_colours(spec, found)
     return "", {
         "type": "chart",
         "title": title,
+        "result": result,
         "spec": spec,
         **numbers_as_numbers(found, names(spec)),
     }
@@ -80,13 +83,19 @@ def show_table(
     runtime: ToolRuntime,
 ) -> tuple[str, Artifact]:
     """Show a query result as a table, with the columns, headings and number formats you choose."""
-    found = find_result(runtime.state["messages"], result)
+    found = find_result(runtime.state, result)
     for column in columns:
         if column.column not in found["columns"]:
             raise unknown_column(column.column, found["columns"])
     shown = [column.model_dump() for column in columns]
     text = {column.column for column in columns if column.format in {"text", "date", "month"}}
-    return "", {"type": "table", "title": title, "shown": shown, **numbers_as_numbers(found, text)}
+    return "", {
+        "type": "table",
+        "title": title,
+        "result": result,
+        "shown": shown,
+        **numbers_as_numbers(found, text),
+    }
 
 
 def is_query_result(artifact: Any) -> bool:
@@ -97,14 +106,18 @@ def is_display(artifact: Any) -> bool:
     return isinstance(artifact, dict) and artifact.get("type") in {"chart", "table"}
 
 
-def artifacts(messages: Iterable[AnyMessage]) -> list[Artifact]:
-    """Every query result and display so far. graph.py gives each one its id."""
-    found = [message.artifact for message in messages if isinstance(message, ToolMessage)]
-    return [artifact for artifact in found if is_query_result(artifact) or is_display(artifact)]
+def artifacts(state: Mapping[str, Any]) -> list[Artifact]:
+    """Every query result and display the reply can use: from earlier questions, then from this one.
+
+    history.py and graph.py give each one its id.
+    """
+    found = [message.artifact for message in state["messages"] if isinstance(message, ToolMessage)]
+    new = [artifact for artifact in found if is_query_result(artifact) or is_display(artifact)]
+    return [*state["earlier"], *new]
 
 
-def find_result(messages: Iterable[AnyMessage], result_id: str) -> Artifact:
-    results = {found["id"]: found for found in artifacts(messages) if is_query_result(found)}
+def find_result(state: Mapping[str, Any], result_id: str) -> Artifact:
+    results = {found["id"]: found for found in artifacts(state) if is_query_result(found)}
     if result_id not in results:
         raise ToolException(
             f"There is no result {result_id!r}. Results: {', '.join(results) or 'none yet'}."
@@ -273,9 +286,13 @@ def options_as_text(block: Artifact) -> str:
 
 
 def display_as_text(display: Artifact, max_rows: int) -> str:
-    columns, rows = display["columns"], display["rows"]
-    lines = [" | ".join(columns)]
-    lines += [" | ".join("" if v is None else str(v) for v in row) for row in rows[:max_rows]]
-    if len(rows) > max_rows:
-        lines.append(f"... and {len(rows) - max_rows} more rows")
-    return "\n".join([f"[{display['type']}: {display['title']}]", *lines])
+    return f"[{display['type']}: {display['title']}]\n{rows_as_text(display, max_rows)}"
+
+
+def rows_as_text(result: Artifact, max_rows: int | None = None) -> str:
+    rows = result["rows"][:max_rows]
+    lines = [" | ".join(result["columns"])]
+    lines += [" | ".join("" if v is None else str(v) for v in row) for row in rows]
+    if left := len(result["rows"]) - len(rows):
+        lines.append(f"... and {left} more rows")
+    return "\n".join(lines)

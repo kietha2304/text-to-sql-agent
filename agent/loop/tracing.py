@@ -24,7 +24,7 @@ from agent.loop.graph import Reply
 
 SETTINGS = ("LANGFUSE_BASE_URL", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY")
 # Every step gets these from the one before. The model calls inside a step show them in full.
-CARRIED_ALONG = {"knowledge", "messages", "history"}
+CARRIED_ALONG = {"knowledge", "messages", "history", "earlier"}
 
 
 @cache

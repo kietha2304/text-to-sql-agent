@@ -1,6 +1,7 @@
 """Load knowledge/ the way it is laid out: from the index, to a domain, to single files."""
 
 import difflib
+import hashlib
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -27,6 +28,22 @@ def load_domains(domains: Iterable[str], folder: Path = KNOWLEDGE) -> str:
     return load_files([*SHARED, *(f"domains/{name}/INDEX.md" for name in domains)], folder)
 
 
+def fingerprint(folder: Path = KNOWLEDGE) -> str:
+    """Changes with every edit. A number found under an older definition should not be used again."""
+    found = hashlib.sha256()
+    for name in list_files(folder):
+        found.update(name.encode() + (folder / name).read_bytes())
+    return found.hexdigest()[:12]
+
+
+def list_files(folder: Path) -> list[str]:
+    return sorted(
+        file.relative_to(folder).as_posix()
+        for file in folder.rglob("*")
+        if file.suffix in {".md", ".sql"}
+    )
+
+
 def knowledge_tool(folder: Path = KNOWLEDGE) -> BaseTool:
     @tool
     def open_knowledge(path: str) -> str:
@@ -36,11 +53,7 @@ def knowledge_tool(folder: Path = KNOWLEDGE) -> BaseTool:
             path: Path from the knowledge folder, such as domains/commercial/tables/fct_orders.md.
         """
         # Only listed files can be opened, so a path cannot lead outside the folder.
-        names = [
-            file.relative_to(folder).as_posix()
-            for file in folder.rglob("*")
-            if file.suffix in {".md", ".sql"}
-        ]
+        names = list_files(folder)
         if path not in names:
             any_case = {name.lower(): name for name in names}
             close = difflib.get_close_matches(path.lower(), any_case, n=3, cutoff=0.4)

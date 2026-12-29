@@ -1,7 +1,13 @@
 import pytest
 from langchain_core.tools import ToolException
 
-from agent.loop.knowledge import KNOWLEDGE, knowledge_tool, list_domains, load_domains
+from agent.loop.knowledge import (
+    KNOWLEDGE,
+    fingerprint,
+    knowledge_tool,
+    list_domains,
+    load_domains,
+)
 
 open_knowledge = knowledge_tool()
 
@@ -35,3 +41,11 @@ def test_opens_only_knowledge_files():
     for path in ["../gateway/.env", "/etc/hosts", "."]:
         with pytest.raises(ToolException, match="No knowledge file"):
             open_knowledge.invoke({"path": path})
+
+
+def test_the_fingerprint_changes_with_any_edit(tmp_path):
+    (tmp_path / "metric.sql").write_text("SELECT 1")
+    before = fingerprint(tmp_path)
+    assert fingerprint(tmp_path) == before
+    (tmp_path / "metric.sql").write_text("SELECT 2")
+    assert fingerprint(tmp_path) != before

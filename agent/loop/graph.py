@@ -10,7 +10,9 @@ pick_domain -> think <-> run_calls      at most MAX_ROUNDS rounds in one attempt
 In a round the model reads the results so far and either sends more calls, which run at the same
 time, or writes a draft. A separate check decides whether the user gets to see it.
 
-The graph keeps nothing after the reply. Earlier questions of a chat come in as `history`.
+The graph keeps nothing after the reply. Earlier questions of a chat come in as `history`. What was
+found for them is used again while it is still true: if it covers the new question, the first round is
+a draft and there is no query at all.
 While it runs, it reports each step with the stream writer, so that a user can follow along.
 """
 
@@ -46,10 +48,11 @@ from agent.loop.display import (
     show_table,
     split_reply,
 )
-from agent.loop.history import Turn, with_history
+from agent.loop.history import Turn, reusable, with_history
 from agent.loop.knowledge import (
     GUIDE,
     KNOWLEDGE,
+    fingerprint,
     knowledge_tool,
     list_domains,
     load_domains,
@@ -63,7 +66,7 @@ log = logging.getLogger(__name__)
 MAX_ATTEMPTS = 5
 MAX_ROUNDS = 8  # rounds of tool calls in one attempt; after that the model must reply
 MAX_PARALLEL = 8  # tool calls running at the same time, to protect the database
-PREVIEW_ROWS = 20  # rows of a result kept for the user to look at
+KEPT_ROWS = 100  # rows of a result kept with the reply; a longer one cannot be used again later
 
 
 class Check(BaseModel):
@@ -79,6 +82,7 @@ class Reply(BaseModel):
 class State(TypedDict, total=False):
     question: str
     history: Sequence[Turn]
+    earlier: list[Artifact]  # results, charts and tables from the history that are still true
     domains: list[str]  # picked from the index in AGENT.md
     knowledge: str  # the files every later step starts with, and which days the data covers
     messages: Annotated[list[AnyMessage], operator.add]  # the request and all work on it
@@ -99,25 +103,38 @@ def build_graph(
         """Route the request with the index in AGENT.md, then load only what it points to.
 
         Which days the data covers comes with the files. It changes with every load of the data, so
-        it is queried, while the model picks the domain.
+        it is queried, while the model picks the domain. That also shows which earlier results are
+        still true. Their rows do not help to pick a domain, so the router does not get them.
         """
         report = get_stream_writer()
         report({"id": "route", "type": "route", "status": "running"})
         today = datetime.datetime.now(datetime.UTC).date()
-        request = with_history(
-            f"Asked on {today:%A} {today} (UTC).\n\n{state['question']}", state.get("history", ())
-        )
+        request = f"Asked on {today:%A} {today} (UTC).\n\n{state['question']}"
+        history = state.get("history", ())
         route = create_model("Route", domains=(list[Literal[*list_domains(knowledge)]], ...))
         instructions = with_knowledge(ROUTER, load_files([GUIDE], knowledge))
-        picked, dates = await asyncio.gather(
-            decide(route, instructions, request, effort="low"), read_dates(gateway_tools)
+        picked, (dates, load), edition = await asyncio.gather(
+            decide(route, instructions, with_history(request, history, max_rows=0), effort="low"),
+            read_dates(gateway_tools),
+            asyncio.to_thread(fingerprint, knowledge),
         )
         domains = picked.domains
-        report({"id": "route", "type": "route", "status": "done", "domains": domains})
+        version = f"{load} {edition}" if load else ""  # kept with the steps, for later questions
+        report(
+            {
+                "id": "route",
+                "type": "route",
+                "status": "done",
+                "domains": domains,
+                "version": version,
+            }
+        )
+        earlier = reusable(history, version)
         return {
+            "earlier": earlier,
             "domains": domains,
             "knowledge": f"{load_domains(domains, knowledge)}\n\n{dates}",
-            "messages": [HumanMessage(request)],
+            "messages": [HumanMessage(with_history(request, history, earlier))],
             "attempts": 1,
             "rounds": 0,
         }
@@ -192,7 +209,7 @@ def build_graph(
         }
 
     async def judge(state: State) -> Check:
-        if missing := missing_displays(state["draft"], artifacts(state["messages"])):
+        if missing := missing_displays(state["draft"], artifacts(state)):
             reason = f"There is no chart or table {', '.join(missing)}. Make it, or leave it out."
             return Check(verdict="retry", reason=reason)
         evidence = (
@@ -260,7 +277,7 @@ def respond(state: State) -> State:
             f"The last check found this problem: {check.reason}"
         )
         return {"reply": Reply(status="no_answer", blocks=[{"type": "text", "text": text}])}
-    displays = [found for found in artifacts(state["messages"]) if is_display(found)]
+    displays = [found for found in artifacts(state) if is_display(found)]
     return {"reply": Reply(status=check.verdict, blocks=split_reply(state["draft"], displays))}
 
 
@@ -285,10 +302,10 @@ def name_result(message: ToolMessage, number: int) -> None:
 
 
 def preview(artifact: Any) -> Artifact | None:
-    """What the user can look at of a query result."""
+    """What is kept of a query result: for the user to look at, and for later questions."""
     if not is_query_result(artifact):
         return None
-    return {**artifact, "rows": artifact["rows"][:PREVIEW_ROWS], "row_count": len(artifact["rows"])}
+    return {**artifact, "rows": artifact["rows"][:KEPT_ROWS], "row_count": len(artifact["rows"])}
 
 
 def describe_tool_calls(messages: Sequence[AnyMessage]) -> str:

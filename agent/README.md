@@ -12,10 +12,12 @@ model. People reach it through a web chat or the terminal.
 
 ```mermaid
 flowchart TD
-    request(["Question, with the<br/>chat so far"]) --> route["<b>pick_domain</b><br/>from the index<br/>in AGENT.md, and read<br/>the data's dates"]
+    request(["Question, with the<br/>last 20 turns"]) --> route["<b>pick_domain</b><br/>from the index<br/>in AGENT.md, and read<br/>the data's dates"]
     route -- "shared files, INDEX.md<br/>and the dates" --> think
+    route -- "same data as then?" --> earlier[("Earlier results,<br/>charts and tables<br/>of this chat")]
+    earlier -- "still true" --> think
 
-    think["<b>think</b><br/>First: plan every query<br/>the answer needs.<br/>Then: is another round<br/>worth it?"]
+    think["<b>think</b><br/>First: what do earlier<br/>results answer already?<br/>Plan queries for the rest.<br/>Then: is another round<br/>worth it?"]
     think == "yes, up to<br/>8 rounds" ==> run[["<b>run_calls</b><br/>up to 8 at once"]]
     run == results ==> think
 
@@ -23,10 +25,11 @@ flowchart TD
     run <-- MCP --> gateway[Gateway] <--> data[(ClickHouse)]
     run -- "show_chart<br/>show_table" --> displays["Charts and tables,<br/>filled from the results"]
 
-    think -- "no, or no<br/>rounds left" --> check{"<b>check_answer</b><br/>Is the draft<br/>correct?"}
+    think -- "no, no rounds left,<br/>or nothing to query" --> check{"<b>check_answer</b><br/>Is the draft<br/>correct?"}
     check == "rejected, up to<br/>5 attempts" ==> think
     check -- "yes, or 5<br/>failed attempts" --> respond["<b>respond</b><br/>Put charts, tables and<br/>options in the reply"]
     displays -.-> respond
+    earlier -.-> respond
     respond --> answer(["Answer: text,<br/>charts, tables"])
     respond --> none(["No answer, and why"])
     respond --> clarify(["Clarifying questions"])
@@ -39,8 +42,8 @@ draft. Both have a limit, so neither can run forever.
 
 | Step | What it does |
 | --- | --- |
-| `pick_domain` | A short model call reads the index in `AGENT.md` and picks the domains. Meanwhile one quick query finds the first and newest day in the data |
-| `think` | The model reads the results so far. It asks for more calls, or writes a draft |
+| `pick_domain` | A short model call reads the index in `AGENT.md` and picks the domains. Meanwhile one quick query finds the first and newest day in the data, and shows which [earlier results](#using-earlier-results-again) are still true |
+| `think` | The model reads the results so far, also those of earlier questions. It asks for more calls, or writes a draft |
 | `run_calls` | Runs the calls of a round at the same time: knowledge files, MCP tools, charts and tables |
 | `check_answer` | A separate model call compares the draft with the tool results and the knowledge, and rejects one that gives away how the agent works inside |
 | `respond` | Puts the charts, tables and options in their place in the reply, or says no trusted answer was found |
@@ -55,6 +58,35 @@ a metric counts and what a number is based on. Both steps are a model following 
 habit and not a lock. The steps above a reply still show the tools, files and SQL, see
 [Not done yet](#not-done-yet).
 
+## Using earlier results again
+
+What the agent found once in a chat, it does not query again. A follow-up question comes with the last 20
+turns: the questions, the replies, and the rows of every query behind them. The model first looks at what
+those already answer:
+
+| The new question | What happens |
+| --- | --- |
+| Was answered before, or only needs picking, sorting or simple arithmetic on rows it has | No query. The draft goes straight to the check |
+| Shows the same numbers in another way | No query. `show_chart` or `show_table` uses the earlier result |
+| Needs another market, period, metric or breakdown | Only what is missing is queried |
+| Asks to check or refresh a number | It is queried again |
+
+Each earlier result, chart and table has an id with the number of its question: `t2r3` is result `r3` of the
+second. The checker sees the same rows, so a reply without a query is checked like any other.
+
+**When a result is no longer used.** The numbers change when the data is loaded, up to every two hours. So the
+steps of each question keep a mark, made of the first day, the newest day and the number of orders in the data,
+and of the contents of `knowledge/`. If the mark is different now, the model still reads the earlier questions
+and replies, but gets no ids, and queries again. The same goes for:
+
+- results of more than 100 rows, because only the first 100 are kept
+- the oldest results, once those of the chat have more than 1000 rows together
+- questions answered before this was added, which have no mark
+- other chats: nothing is shared between them
+
+It is the model that decides whether a result covers the question. It is told not to add up rates, averages or
+counts of different buyers.
+
 ## How it finds knowledge and picks a tool
 
 Each file points to the next one, and what the model reads decides which MCP tool it calls. This is the
@@ -64,9 +96,11 @@ path for a question about sales:
 flowchart TD
     question([Question]) --> guide["AGENT.md<br/>index of domains"]
     guide -- "router picks the domain" --> index["domains/commercial/INDEX.md<br/>with GLOSSARY.md and CONVENTIONS.md"]
-    index --> clear{"Do the files settle<br/>what is meant?"}
+    index --> clear{"Do the files, or the chat,<br/>settle what is meant?"}
     clear -- "no, and it changes<br/>the answer" --> ask["Write clarifying questions,<br/>with options"]
-    clear -- "yes" --> plan{"Plan the round: what does<br/>the answer need, and what<br/>in INDEX.md fits first?"}
+    clear -- "yes" --> have{"Do earlier results<br/>of this chat<br/>cover it?"}
+    have -- "all of it" --> draft
+    have -- "part of it, or nothing" --> plan{"Plan the round: what does<br/>the answer need, and what<br/>in INDEX.md fits first?"}
 
     plan -- "1. Metrics" --> query[["query_metrics"]]
     plan -- "2. Examples" --> example["domains/commercial/examples/<br/>SQL to adapt"]
@@ -122,6 +156,9 @@ without it the model has to spend a round asking.
 | Calls at the same time | 8 | The others wait for a free slot |
 | Attempts | 5 | The user is told there is no trusted answer, and why |
 | Time and rows for one query | 30 seconds, 1000 rows | Set in `gateway/.env` |
+| Earlier turns | 20 | Older ones are not sent to the model. They stay in the chat |
+| Rows kept of one result | 100 | A longer result is queried again when a later question needs it |
+| Rows of all earlier results together | 1000 | The oldest results are left out |
 
 So one request can never use more than 40 rounds. Opening knowledge files and making charts count as
 rounds too.
@@ -201,7 +238,7 @@ flowchart LR
   20 rows.
 - **History.** Chats are kept in the database `analytics_agent`, in the metadata Postgres of e2e-data-platform.
   Replies are stored whole, charts and tables with their rows, so an old chat shows what was answered then. A
-  follow-up question sees the last 10 turns. The bin next to a chat's name deletes it for everyone, with its
+  follow-up question sees the last 20 turns, and [uses their results again](#using-earlier-results-again). The bin next to a chat's name deletes it for everyone, with its
   replies, for good.
 - **An answer belongs to the server, not the page.** Close or reload the page and it carries on. If the server
   stops, the question is marked as interrupted and can be asked again.
@@ -285,7 +322,8 @@ In `agent/.env`:
 
 ### What is sent to OpenAI
 
-The question, the last 10 turns of the chat, the knowledge files used and the query results. The requests ask
+The question, the last 20 turns of the chat with their query results, the knowledge files used and the new query
+results. The requests ask
 OpenAI not to store them (`store=False`).
 
 ## Where the code is
@@ -297,9 +335,9 @@ OpenAI not to store them (`store=False`).
 | `loop/model.py` | The OpenAI model and its settings. The only file that knows the provider |
 | `loop/knowledge.py` | Loads a domain, and opens single files for the model |
 | `loop/gateway.py` | Starts the gateway and turns its MCP tools into LangChain tools |
-| `loop/dates.py` | Queries which days the data covers |
+| `loop/dates.py` | Queries which days the data covers, and whether it was loaded again |
 | `loop/display.py` | Checks charts and tables, fills them from a query result, and takes the options out of a draft |
-| `loop/history.py` | Puts the last turns of the chat in front of a question |
+| `loop/history.py` | Puts the last turns of the chat in front of a question, and finds which of their results can be used again |
 | `loop/run.py` | Answers one question, start to finish. The terminal and the web chat both use it |
 | `loop/tracing.py` | Sends what happened to Langfuse. The only file that knows it |
 | `integrations/` | Where people reach the agent. One folder for each place: `web/` today, Slack later |
@@ -328,7 +366,8 @@ Do not run them at the same time as the gateway tests on one ClickHouse: those f
 
 ## Change it
 
-- **Limits:** the constants at the top of `loop/graph.py`.
+- **Limits:** the constants at the top of `loop/graph.py`. For earlier turns, those in `loop/history.py`.
+- **When earlier results are used again:** "What you already have" in `ANALYST`, in `loop/prompts.py`.
 - **Model:** `OPENAI_MODEL` in `agent/.env`. For another provider, `loop/model.py`.
 - **How far the model explores, and when it draws a chart or offers options:** step 7 in `knowledge/AGENT.md`,
   and `ANALYST` in `loop/prompts.py`.
