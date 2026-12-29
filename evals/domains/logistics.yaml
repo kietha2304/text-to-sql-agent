@@ -1,0 +1,14 @@
+domain: logistics
+cases:
+  - id: orders_waiting_to_ship
+    question: How many orders are waiting to be shipped right now, and how many of them are past their shipping deadline?
+    paraphrases:
+      - How big is the backlog of orders sellers still have to ship, and how much of it is overdue?
+    example: orders_waiting_to_ship.sql
+    expect:
+      answer:
+        - |
+          SELECT count(*) AS waiting, sum(CASE WHEN ship_by_at < now_at THEN 1 ELSE 0 END) AS overdue
+          FROM fct_orders
+          CROSS JOIN (SELECT max(ordered_at) AS now_at FROM fct_orders) AS latest
+          WHERE order_status = 'to_ship'

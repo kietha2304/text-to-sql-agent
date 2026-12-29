@@ -1,7 +1,9 @@
 import pytest
 from langchain_core.tools import ToolException
 
-from agent.loop.knowledge import KNOWLEDGE, list_domains, load_domains, open_knowledge
+from agent.loop.knowledge import KNOWLEDGE, knowledge_tool, list_domains, load_domains
+
+open_knowledge = knowledge_tool()
 
 
 def test_one_domain_does_not_load_another(tmp_path):

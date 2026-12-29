@@ -1,0 +1,15 @@
+domain: ads
+cases:
+  - id: return_by_campaign_type
+    question: How much did sellers get back in sales for each dollar they spent on ads last month, by type of campaign?
+    paraphrases:
+      - Last month's ROAS per ad campaign type?
+    example: ad_results_by_campaign_type_monthly.sql
+    expect:
+      answer:
+        - |
+          SELECT campaign_type, sum(sales_amount_usd) / sum(spend_usd) AS return_on_ad_spend
+          FROM fct_ad_daily
+          CROSS JOIN (SELECT date_trunc('month', max(order_date)) AS this_month FROM fct_orders) AS latest
+          WHERE stat_date >= this_month - INTERVAL 1 MONTH AND stat_date < this_month
+          GROUP BY 1

@@ -12,9 +12,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+      - name: Test the scoring
+        run: uv run --locked --project agent python -m pytest evals
       # TODO: run only the domains affected by the change.
-      # Fails until evals/runner/run.py is written, so it never passes untested.
-      - run: python evals/runner/run.py --suite domains
+      # Fails until this job can reach the data, an OpenAI key and Langfuse, so it never passes untested.
+      # Until then, run it on your own computer. See evals/README.md.
+      - name: Ask the agent
+        run: uv run --locked --project agent python evals/runner/run.py --suite domains

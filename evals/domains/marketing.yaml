@@ -1,0 +1,28 @@
+domain: marketing
+cases:
+  - id: voucher_cost
+    question: >-
+      What did the vouchers used last month cost in US dollars, and how much of that did shops pay and how much did
+      the platform pay?
+    paraphrases:
+      - Last month's voucher bill in USD, split into shop-funded and platform-funded.
+    example: voucher_cost_by_payer_monthly.sql
+    expect:
+      answer:
+        - |
+          SELECT
+              sum(discount_amount_usd) AS voucher_cost,
+              sum(CASE WHEN funded_by = 'shop' THEN discount_amount_usd ELSE 0 END) AS paid_by_shops,
+              sum(CASE WHEN funded_by = 'platform' THEN discount_amount_usd ELSE 0 END) AS paid_by_platform
+          FROM fct_voucher_uses AS v
+          INNER JOIN fct_orders AS o ON o.order_id = v.order_id
+          CROSS JOIN (SELECT date_trunc('month', max(order_date)) AS this_month FROM fct_orders) AS latest
+          WHERE o.is_confirmed AND NOT o.is_cancelled
+              AND o.order_date >= this_month - INTERVAL 1 MONTH AND o.order_date < this_month
+
+  - id: google_and_facebook_spend
+    question: How much did we spend on Google and Facebook ads last month?
+    paraphrases:
+      - What was last month's budget for search engine and social media advertising outside our own site?
+    expect:
+      behavior: explains_not_available  # marketing outside the marketplace is not in the data

@@ -1,0 +1,25 @@
+domain: commercial
+cases:
+  - id: cancellation_reasons
+    question: >-
+      What share of last month's confirmed orders was cancelled, and which three reasons were behind most of them?
+      Show how many orders each reason had.
+    paraphrases:
+      - Last month's cancellation rate on confirmed orders, plus the top 3 reasons with the number of orders for each.
+    example: cancellation_rate_by_reason.sql
+    expect:
+      answer:
+        - |
+          SELECT sum(is_cancelled) / count(*) AS cancellation_rate
+          FROM fct_orders
+          CROSS JOIN (SELECT date_trunc('month', max(order_date)) AS this_month FROM fct_orders) AS latest
+          WHERE is_confirmed AND order_date >= this_month - INTERVAL 1 MONTH AND order_date < this_month
+        - |
+          SELECT cancel_reason, count(*) AS cancelled_orders
+          FROM fct_orders
+          CROSS JOIN (SELECT date_trunc('month', max(order_date)) AS this_month FROM fct_orders) AS latest
+          WHERE is_confirmed AND is_cancelled
+              AND order_date >= this_month - INTERVAL 1 MONTH AND order_date < this_month
+          GROUP BY 1
+          ORDER BY 2 DESC
+          LIMIT 3

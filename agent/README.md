@@ -321,8 +321,8 @@ docker stop agent-sample chat-sample
 ```
 
 The model's replies are scripted, so the tests cost nothing and need no key. They check the flow, not how good
-the answers are. That is the job of `evals/`. The sample data is not what `knowledge/` describes, so do not
-use it to try real questions.
+the answers are. That is the job of [`evals/`](../evals/README.md). The sample data is not what `knowledge/`
+describes, so do not use it to try real questions.
 
 Do not run them at the same time as the gateway tests on one ClickHouse: those fail when anything else changes the server.
 
@@ -346,6 +346,6 @@ Do not run them at the same time as the gateway tests on one ClickHouse: those f
   `gateway/.env`. Add a login before anyone else can reach the page.
 - **The steps show the inside.** The panel above each reply lists the tools, files and SQL. That helps while
   building the agent. Hide it before people who should not see this use the page.
-- **Quality is not measured.** `evals/` has no agent questions yet, and `evals/routing/` is empty. The `route`
-  step of each turn holds the picked domains, so an eval can compare them with the expected ones.
+- **Few questions are measured.** [`evals/`](../evals/README.md) has 10, about one for each domain, and none for
+  follow-up questions or for requests where the agent should ask back.
 - **Slack**, and the second review for high-stakes answers.

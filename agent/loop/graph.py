@@ -21,6 +21,7 @@ import logging
 import operator
 import time
 from collections.abc import Awaitable, Callable, Sequence
+from pathlib import Path
 from typing import Annotated, Any, Literal, TypedDict
 
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
@@ -46,7 +47,14 @@ from agent.loop.display import (
     split_reply,
 )
 from agent.loop.history import Turn, with_history
-from agent.loop.knowledge import GUIDE, list_domains, load_domains, load_files, open_knowledge
+from agent.loop.knowledge import (
+    GUIDE,
+    KNOWLEDGE,
+    knowledge_tool,
+    list_domains,
+    load_domains,
+    load_files,
+)
 from agent.loop.model import read_reasoning, read_reply, with_effort
 from agent.loop.prompts import ANALYST, CHECKER, OUT_OF_ROUNDS, ROUTER, with_knowledge
 
@@ -81,8 +89,10 @@ class State(TypedDict, total=False):
     reply: Reply
 
 
-def build_graph(model: ChatOpenAI, gateway_tools: Sequence[BaseTool]) -> CompiledStateGraph:
-    tools = [open_knowledge, *gateway_tools, show_chart, show_table]
+def build_graph(
+    model: ChatOpenAI, gateway_tools: Sequence[BaseTool], knowledge: Path = KNOWLEDGE
+) -> CompiledStateGraph:
+    tools = [knowledge_tool(knowledge), *gateway_tools, show_chart, show_table]
     free_slot = asyncio.Semaphore(MAX_PARALLEL)
 
     async def pick_domain(state: State) -> State:
@@ -97,8 +107,8 @@ def build_graph(model: ChatOpenAI, gateway_tools: Sequence[BaseTool]) -> Compile
         request = with_history(
             f"Asked on {today:%A} {today} (UTC).\n\n{state['question']}", state.get("history", ())
         )
-        route = create_model("Route", domains=(list[Literal[*list_domains()]], ...))
-        instructions = with_knowledge(ROUTER, load_files([GUIDE]))
+        route = create_model("Route", domains=(list[Literal[*list_domains(knowledge)]], ...))
+        instructions = with_knowledge(ROUTER, load_files([GUIDE], knowledge))
         picked, dates = await asyncio.gather(
             decide(route, instructions, request, effort="low"), read_dates(gateway_tools)
         )
@@ -106,7 +116,7 @@ def build_graph(model: ChatOpenAI, gateway_tools: Sequence[BaseTool]) -> Compile
         report({"id": "route", "type": "route", "status": "done", "domains": domains})
         return {
             "domains": domains,
-            "knowledge": f"{load_domains(domains)}\n\n{dates}",
+            "knowledge": f"{load_domains(domains, knowledge)}\n\n{dates}",
             "messages": [HumanMessage(request)],
             "attempts": 1,
             "rounds": 0,

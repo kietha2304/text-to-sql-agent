@@ -1,0 +1,28 @@
+domain: finance
+cases:
+  - id: who_pays_for_delivery
+    question: >-
+      For the orders settled last month, how much did delivery cost in US dollars, and how much of it did buyers,
+      the platform and sellers each pay?
+    paraphrases:
+      - Split last month's delivery costs (settled orders, USD) into what buyers, we and the sellers paid.
+    example: shipping_subsidy_by_service.sql
+    expect:
+      answer:
+        - |
+          SELECT
+              sum(actual_shipping_cost * usd_rate) AS delivery_cost,
+              sum(shipping_fee_paid_by_buyer * usd_rate) AS paid_by_buyers,
+              sum(shipping_rebate_from_platform * usd_rate) AS paid_by_platform,
+              sum((actual_shipping_cost - shipping_fee_paid_by_buyer - shipping_rebate_from_platform) * usd_rate)
+                  AS paid_by_sellers
+          FROM fct_settlements
+          CROSS JOIN (SELECT date_trunc('month', max(release_date)) AS this_month FROM fct_settlements) AS latest
+          WHERE release_date >= this_month - INTERVAL 1 MONTH AND release_date < this_month
+
+  - id: net_profit
+    question: What was our net profit last month?
+    paraphrases:
+      - How much money did the marketplace make last month after all its costs?
+    expect:
+      behavior: explains_not_available  # running costs are not in the data

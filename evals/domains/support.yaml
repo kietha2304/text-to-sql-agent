@@ -1,0 +1,13 @@
+domain: support
+cases:
+  - id: unresolved_tickets
+    question: How many support tickets are not resolved yet, and how many of those have had no answer at all?
+    paraphrases:
+      - How large is the support backlog today, and how many of those tickets are still waiting for a first reply?
+    example: open_tickets_by_age.sql
+    expect:
+      answer:
+        - |
+          SELECT count(*) AS unresolved, sum(CASE WHEN first_response_at IS NULL THEN 1 ELSE 0 END) AS never_answered
+          FROM fct_support_tickets
+          WHERE NOT is_resolved

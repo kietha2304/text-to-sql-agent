@@ -51,10 +51,10 @@ analytics-agent/
 │   └── tests/
 │
 ├── evals/
-│   ├── domains/subscriptions.yaml   # questions, answers, paraphrases
+│   ├── domains/                     # questions, answers, paraphrases: one file per domain
 │   ├── routing/                     # picks the right domain
 │   ├── isolation/                   # account A never sees account B
-│   └── runner/
+│   └── runner/run.py                # asks the agent, scores the replies, keeps the run in Langfuse
 │
 ├── infra/
 │   ├── policies/                    # storage and database access rules

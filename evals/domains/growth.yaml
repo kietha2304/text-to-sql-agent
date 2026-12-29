@@ -1,0 +1,20 @@
+domain: growth
+cases:
+  - id: new_and_returning_buyers
+    question: How many buyers last month were new, and how many had bought in an earlier month?
+    paraphrases:
+      - Split last month's buyers into first-time and returning ones.
+    example: new_vs_returning_by_month.sql
+    expect:
+      answer:
+        - |
+          SELECT
+              count(DISTINCT CASE WHEN b.first_order_month = date_trunc('month', o.order_date) THEN o.user_id END)
+                  AS new_buyers,
+              count(DISTINCT CASE WHEN b.first_order_month < date_trunc('month', o.order_date) THEN o.user_id END)
+                  AS returning_buyers
+          FROM fct_orders AS o
+          INNER JOIN dim_buyers AS b ON b.user_id = o.user_id
+          CROSS JOIN (SELECT date_trunc('month', max(order_date)) AS this_month FROM fct_orders) AS latest
+          WHERE o.is_confirmed AND NOT o.is_cancelled
+              AND o.order_date >= this_month - INTERVAL 1 MONTH AND o.order_date < this_month

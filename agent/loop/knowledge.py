@@ -4,7 +4,7 @@ import difflib
 from collections.abc import Iterable
 from pathlib import Path
 
-from langchain_core.tools import ToolException, tool
+from langchain_core.tools import BaseTool, ToolException, tool
 
 ROOT = Path(__file__).resolve().parents[2]
 KNOWLEDGE = ROOT / "knowledge"
@@ -27,22 +27,25 @@ def load_domains(domains: Iterable[str], folder: Path = KNOWLEDGE) -> str:
     return load_files([*SHARED, *(f"domains/{name}/INDEX.md" for name in domains)], folder)
 
 
-@tool
-def open_knowledge(path: str) -> str:
-    """Open one knowledge file that AGENT.md or an INDEX.md points to.
+def knowledge_tool(folder: Path = KNOWLEDGE) -> BaseTool:
+    @tool
+    def open_knowledge(path: str) -> str:
+        """Open one knowledge file that AGENT.md or an INDEX.md points to.
 
-    Args:
-        path: Path from the knowledge folder, such as domains/commercial/tables/fct_orders.md.
-    """
-    # Only listed files can be opened, so a path cannot lead outside the folder.
-    names = [
-        file.relative_to(KNOWLEDGE).as_posix()
-        for file in KNOWLEDGE.rglob("*")
-        if file.suffix in {".md", ".sql"}
-    ]
-    if path not in names:
-        any_case = {name.lower(): name for name in names}
-        close = difflib.get_close_matches(path.lower(), any_case, n=3, cutoff=0.4)
-        hint = f" Did you mean {', '.join(any_case[name] for name in close)}?" if close else ""
-        raise ToolException(f"No knowledge file {path!r}.{hint}")
-    return load_files([path])
+        Args:
+            path: Path from the knowledge folder, such as domains/commercial/tables/fct_orders.md.
+        """
+        # Only listed files can be opened, so a path cannot lead outside the folder.
+        names = [
+            file.relative_to(folder).as_posix()
+            for file in folder.rglob("*")
+            if file.suffix in {".md", ".sql"}
+        ]
+        if path not in names:
+            any_case = {name.lower(): name for name in names}
+            close = difflib.get_close_matches(path.lower(), any_case, n=3, cutoff=0.4)
+            hint = f" Did you mean {', '.join(any_case[name] for name in close)}?" if close else ""
+            raise ToolException(f"No knowledge file {path!r}.{hint}")
+        return load_files([path], folder)
+
+    return open_knowledge
