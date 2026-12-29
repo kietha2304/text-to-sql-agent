@@ -12,8 +12,8 @@ model. People reach it through a web chat or the terminal.
 
 ```mermaid
 flowchart TD
-    request(["Question, with the<br/>chat so far"]) --> route["<b>pick_domain</b><br/>from the index<br/>in AGENT.md"]
-    route -- "shared files, INDEX.md<br/>and the data's dates" --> think
+    request(["Question, with the<br/>chat so far"]) --> route["<b>pick_domain</b><br/>from the index<br/>in AGENT.md, and read<br/>the data's dates"]
+    route -- "shared files, INDEX.md<br/>and the dates" --> think
 
     think["<b>think</b><br/>First: plan every query<br/>the answer needs.<br/>Then: is another round<br/>worth it?"]
     think == "yes, up to<br/>8 rounds" ==> run[["<b>run_calls</b><br/>up to 8 at once"]]
@@ -25,10 +25,11 @@ flowchart TD
 
     think -- "no, or no<br/>rounds left" --> check{"<b>check_answer</b><br/>Is the draft<br/>correct?"}
     check == "rejected, up to<br/>5 attempts" ==> think
-    check -- "yes" --> answer(["Answer: text,<br/>charts, tables"])
-    check -- "cannot be answered,<br/>or 5 failed attempts" --> none(["No answer, and why"])
-    check -- "request is<br/>ambiguous" --> clarify(["Clarifying questions"])
-    displays -.-> answer
+    check -- "yes, or 5<br/>failed attempts" --> respond["<b>respond</b><br/>Put charts, tables and<br/>options in the reply"]
+    displays -.-> respond
+    respond --> answer(["Answer: text,<br/>charts, tables"])
+    respond --> none(["No answer, and why"])
+    respond --> clarify(["Clarifying questions"])
     answer & none & clarify -. "if needed" .-> options["Options to click.<br/>A tab for each question"]
     options -. "the choices are the<br/>next message" .-> request
 ```
@@ -56,24 +57,30 @@ path for a question about sales:
 flowchart TD
     question([Question]) --> guide["AGENT.md<br/>index of domains"]
     guide -- "router picks the domain" --> index["domains/commercial/INDEX.md<br/>with GLOSSARY.md and CONVENTIONS.md"]
-    index -- "what each metric means,<br/>which table to use" --> plan{"What to look<br/>up this round?"}
+    index --> clear{"Do the files settle<br/>what is meant?"}
+    clear -- "no, and it changes<br/>the answer" --> ask["Write clarifying questions,<br/>with options"]
+    clear -- "yes" --> plan{"Plan the round: what does<br/>the answer need, and what<br/>in INDEX.md fits first?"}
 
-    plan -- "a metric fits" --> query[["query_metrics<br/>several at the same time"]]
-    plan -- "only a table fits" --> notes["domains/commercial/tables/fct_orders.md<br/>traps and columns"]
-    plan -- "not covered" --> missing["Say what is missing"]
+    plan -- "1. Metrics" --> query[["query_metrics"]]
+    plan -- "2. Examples" --> example["domains/commercial/examples/<br/>SQL to adapt"]
+    plan -- "3. Tables" --> notes["domains/commercial/tables/fct_orders.md<br/>traps and columns"]
+    plan -- "4. Not here:<br/>in another domain" --> index
+    plan -- "4. Not here:<br/>not in the data" --> missing["Say what is missing"]
 
-    notes --> sql[["describe_table, run_sql<br/>several at the same time"]]
+    example --> notes
+    notes --> sql[["run_sql"]]
 
-    query --> read["Read the results together:<br/>what do they show?"]
-    sql --> read
-    read --> more{"Would more data make<br/>the answer more useful?"}
+    query -- "all at the<br/>same time" --> read["Read the results together:<br/>what do they show?"]
+    sql -- "all at the<br/>same time" --> read
+    read --> more{"Did they raise something<br/>you could not foresee?"}
     more == "yes: next round, 8 at most" ==> plan
-    more -- "no, or no rounds left" --> draft([Draft, then the check])
+    more -- "no, or no rounds left" --> draft(["Draft, then the check"])
     missing --> draft
+    ask --> draft
 
     classDef file fill:#fff4d6,stroke:#b7860b,color:#222
     classDef tool fill:#dcebff,stroke:#2f6fbf,color:#222
-    class guide,index,notes file
+    class guide,index,example,notes file
     class query,sql tool
 ```
 
@@ -87,7 +94,7 @@ Two examples:
 | `INDEX.md` | The `gmv` metric fits: confirmed orders that were not cancelled | No metric covers stock, but a table and an example do |
 | Opened next | Nothing: the index says what the metric counts | Notes on `fct_inventory_levels`: it includes stock that cannot be bought |
 | Tool call | `query_metrics` with `gmv` by `metric_time__month` | `run_sql` on active variants, by category |
-| Possible next round | Two queries at once: GMV by market, and buyers, orders and AOV against the month before | What will run out first, at the sales of the last 30 days |
+| Next round | None: one number was asked for | Only if worth it: what will run out first, at the sales of the last 30 days |
 
 The model is told to follow this path, but code does not force it. The check step is told to reject a
 `run_sql` answer if the table's notes were never opened.
