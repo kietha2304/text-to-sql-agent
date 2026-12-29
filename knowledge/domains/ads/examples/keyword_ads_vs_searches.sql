@@ -4,7 +4,7 @@
 -- search count and are left out, though they bring over a third of the keyword clicks.
 
 WITH period AS (
-    SELECT date_trunc('month', max(order_date)) AS this_month, date_sub(date_trunc('month', max(order_date)), INTERVAL 1 MONTH) AS last_month
+    SELECT date_trunc('month', max(order_date)) AS this_month, date_trunc('month', max(order_date)) - INTERVAL 1 MONTH AS last_month
     FROM fct_orders
 ),
 

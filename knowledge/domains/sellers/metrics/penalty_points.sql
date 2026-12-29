@@ -4,11 +4,11 @@ SELECT
   COALESCE(__penalty_points, 0) AS penalty_points
 FROM (
   SELECT
-    DATE_TRUNC('MONTH', issue_date) AS metric_time__month,
+    dateTrunc('MONTH', issue_date) AS metric_time__month,
     SUM(points) AS __penalty_points
   FROM fct_penalty_points AS penalties_src_10000
   GROUP BY
-    DATE_TRUNC('MONTH', issue_date)
+    dateTrunc('MONTH', issue_date)
 ) AS subq_4
 ORDER BY
   metric_time__month

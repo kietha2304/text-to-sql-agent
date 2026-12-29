@@ -8,8 +8,10 @@ FROM (
     SUM(__penalties) AS __penalties
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', issue_date) AS metric_time__month,
-      CASE WHEN NOT penalty_id IS NULL THEN 1 ELSE 0 END AS __penalties
+      dateTrunc('MONTH', issue_date) AS metric_time__month,
+      CASE WHEN NOT (
+        penalty_id IS NULL
+      ) THEN 1 ELSE 0 END AS __penalties
     FROM fct_penalty_points AS penalties_src_10000
   ) AS subq_3
   GROUP BY

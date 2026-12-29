@@ -5,23 +5,28 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(returning_buyer_gmv) AS __returning_buyer_gmv
+    SUM(__returning_buyer_gmv) AS __returning_buyer_gmv
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', orders_src_10000.order_date) AS order__order_date__month,
-      DATE_TRUNC('MONTH', orders_src_10000.order_date) AS metric_time__month,
-      DATE_TRUNC('MONTH', buyers_src_10000.first_order_date) AS buyer__first_order_date__month,
-      orders_src_10000.is_confirmed AS order__is_confirmed,
-      orders_src_10000.is_cancelled AS order__is_cancelled,
-      orders_src_10000.items_amount_usd AS returning_buyer_gmv
-    FROM fct_orders AS orders_src_10000
-    LEFT OUTER JOIN dim_buyers AS buyers_src_10000
-      ON orders_src_10000.user_id = buyers_src_10000.user_id
-  ) AS subq_6
-  WHERE
-    order__is_confirmed
-    AND NOT order__is_cancelled
-    AND buyer__first_order_date__month < order__order_date__month
+      returning_buyer_gmv AS __returning_buyer_gmv,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', orders_src_10000.order_date) AS order__order_date__month,
+        dateTrunc('MONTH', orders_src_10000.order_date) AS metric_time__month,
+        dateTrunc('MONTH', buyers_src_10000.first_order_date) AS buyer__first_order_date__month,
+        orders_src_10000.is_confirmed AS order__is_confirmed,
+        orders_src_10000.is_cancelled AS order__is_cancelled,
+        orders_src_10000.items_amount_usd AS returning_buyer_gmv
+      FROM fct_orders AS orders_src_10000
+      LEFT OUTER JOIN dim_buyers AS buyers_src_10000
+        ON orders_src_10000.user_id = buyers_src_10000.user_id
+    ) AS subq_6
+    WHERE
+      order__is_confirmed
+      AND NOT order__is_cancelled
+      AND buyer__first_order_date__month < order__order_date__month
+  ) AS subq_7
   GROUP BY
     metric_time__month
 ) AS subq_9

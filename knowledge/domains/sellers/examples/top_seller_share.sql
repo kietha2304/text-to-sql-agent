@@ -6,7 +6,7 @@ WITH sales AS (
     SELECT o.market_code, o.shop_id, sum(o.items_amount_usd) AS gmv_usd
     FROM fct_orders AS o
     WHERE o.is_confirmed AND NOT o.is_cancelled
-        AND o.order_date > date_sub((SELECT max(last_order_date) FROM dim_buyers), INTERVAL 90 DAY)
+        AND o.order_date > (SELECT max(last_order_date) FROM dim_buyers) - INTERVAL 90 DAY
     GROUP BY 1, 2
 ),
 

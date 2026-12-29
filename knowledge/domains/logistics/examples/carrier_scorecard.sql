@@ -21,7 +21,7 @@ SELECT
     round(avg(s.days_in_transit), 2) AS average_days_in_transit
 FROM fct_shipments AS s
 CROSS JOIN latest AS l
-WHERE s.ship_date >= date_sub(l.this_month, INTERVAL 2 MONTH)
-    AND s.ship_date < date_sub(l.this_month, INTERVAL 1 MONTH)
+WHERE s.ship_date >= l.this_month - INTERVAL 2 MONTH
+    AND s.ship_date < l.this_month - INTERVAL 1 MONTH
 GROUP BY 1, 2, 3
 ORDER BY 1, 2, on_time_delivery_rate DESC

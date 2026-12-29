@@ -36,7 +36,7 @@ async def gateway_tools(env_file: Path = ENV_FILE) -> AsyncIterator[list[BaseToo
             "python", "-m", "gateway.server",
         ],
         cwd=ROOT,
-        env={k: v for k, v in os.environ.items() if k.startswith(("GATEWAY_", "STARROCKS_"))},
+        env={k: v for k, v in os.environ.items() if k.startswith(("GATEWAY_", "CLICKHOUSE_"))},
     )  # fmt: skip
     try:
         async with Client(server) as client:

@@ -5,18 +5,27 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(late_shipments) AS __late_shipments
+    SUM(__late_shipments) AS __late_shipments
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', order_date) AS metric_time__month,
-      is_confirmed AS order__is_confirmed,
-      NOT shipped_at IS NULL AS order__is_shipped,
-      is_late_shipment AS order__is_late_shipment,
-      CASE WHEN NOT order_id IS NULL THEN 1 ELSE 0 END AS late_shipments
-    FROM fct_orders AS orders_src_10000
-  ) AS subq_2
-  WHERE
-    order__is_confirmed AND order__is_shipped AND order__is_late_shipment
+      late_shipments AS __late_shipments,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', order_date) AS metric_time__month,
+        is_confirmed AS order__is_confirmed,
+        NOT (
+          shipped_at IS NULL
+        ) AS order__is_shipped,
+        is_late_shipment AS order__is_late_shipment,
+        CASE WHEN NOT (
+          order_id IS NULL
+        ) THEN 1 ELSE 0 END AS late_shipments
+      FROM fct_orders AS orders_src_10000
+    ) AS subq_2
+    WHERE
+      order__is_confirmed AND order__is_shipped AND order__is_late_shipment
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

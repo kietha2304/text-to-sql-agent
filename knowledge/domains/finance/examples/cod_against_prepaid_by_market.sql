@@ -20,7 +20,7 @@ FROM fct_orders AS o
 LEFT JOIN fct_shipments AS s ON s.order_id = o.order_id
 CROSS JOIN latest AS l
 WHERE o.is_confirmed
-    AND o.order_date >= date_sub(l.this_month, INTERVAL 4 MONTH)
-    AND o.order_date < date_sub(l.this_month, INTERVAL 1 MONTH)
+    AND o.order_date >= l.this_month - INTERVAL 4 MONTH
+    AND o.order_date < l.this_month - INTERVAL 1 MONTH
 GROUP BY 1, 2
 ORDER BY 1, 2

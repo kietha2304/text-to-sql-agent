@@ -5,20 +5,25 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(ad_attributed_gmv) AS __ad_attributed_gmv
+    SUM(__ad_attributed_gmv) AS __ad_attributed_gmv
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', order_date) AS metric_time__month,
-      is_confirmed AS order_line__is_confirmed,
-      is_cancelled AS order_line__is_cancelled,
-      is_ad_attributed AS order_line__is_ad_attributed,
-      line_amount_usd AS ad_attributed_gmv
-    FROM fct_order_items AS order_lines_src_10000
-  ) AS subq_2
-  WHERE
-    order_line__is_confirmed
-    AND NOT order_line__is_cancelled
-    AND order_line__is_ad_attributed
+      ad_attributed_gmv AS __ad_attributed_gmv,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', order_date) AS metric_time__month,
+        is_confirmed AS order_line__is_confirmed,
+        is_cancelled AS order_line__is_cancelled,
+        is_ad_attributed AS order_line__is_ad_attributed,
+        line_amount_usd AS ad_attributed_gmv
+      FROM fct_order_items AS order_lines_src_10000
+    ) AS subq_2
+    WHERE
+      order_line__is_confirmed
+      AND NOT order_line__is_cancelled
+      AND order_line__is_ad_attributed
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

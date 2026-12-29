@@ -14,7 +14,7 @@ FROM fct_product_reviews AS r
 LEFT JOIN dim_products AS p ON p.product_id = r.product_id
 CROSS JOIN (SELECT date_trunc('month', max(review_date)) AS running_month FROM fct_product_reviews) AS b
 WHERE r.is_published
-    AND r.review_date >= date_sub(b.running_month, INTERVAL 3 MONTH)
+    AND r.review_date >= b.running_month - INTERVAL 3 MONTH
     AND r.review_date < b.running_month
 GROUP BY 1
 ORDER BY average_rating, low_rating_share DESC

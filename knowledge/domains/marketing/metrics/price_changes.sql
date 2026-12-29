@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(price_changes) AS __price_changes
+    SUM(__price_changes) AS __price_changes
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', change_date) AS metric_time__month,
-      direction AS price_change__direction,
-      CASE WHEN NOT price_change_id IS NULL THEN 1 ELSE 0 END AS price_changes
-    FROM fct_product_price_changes AS price_changes_src_10000
-  ) AS subq_2
-  WHERE
-    price_change__direction <> 'initial'
+      price_changes AS __price_changes,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', change_date) AS metric_time__month,
+        direction AS price_change__direction,
+        CASE WHEN NOT (
+          price_change_id IS NULL
+        ) THEN 1 ELSE 0 END AS price_changes
+      FROM fct_product_price_changes AS price_changes_src_10000
+    ) AS subq_2
+    WHERE
+      price_change__direction <> 'initial'
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

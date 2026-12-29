@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(disputed_returns) AS __disputed_returns
+    SUM(__disputed_returns) AS __disputed_returns
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', request_date) AS metric_time__month,
-      is_disputed AS return_request__is_disputed,
-      CASE WHEN NOT return_id IS NULL THEN 1 ELSE 0 END AS disputed_returns
-    FROM fct_returns AS returns_src_10000
-  ) AS subq_2
-  WHERE
-    return_request__is_disputed
+      disputed_returns AS __disputed_returns,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', request_date) AS metric_time__month,
+        is_disputed AS return_request__is_disputed,
+        CASE WHEN NOT (
+          return_id IS NULL
+        ) THEN 1 ELSE 0 END AS disputed_returns
+      FROM fct_returns AS returns_src_10000
+    ) AS subq_2
+    WHERE
+      return_request__is_disputed
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

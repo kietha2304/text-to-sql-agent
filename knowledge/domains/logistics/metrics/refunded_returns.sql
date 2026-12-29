@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(refunded_returns) AS __refunded_returns
+    SUM(__refunded_returns) AS __refunded_returns
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', request_date) AS metric_time__month,
-      is_refunded AS return_request__is_refunded,
-      CASE WHEN NOT return_id IS NULL THEN 1 ELSE 0 END AS refunded_returns
-    FROM fct_returns AS returns_src_10000
-  ) AS subq_2
-  WHERE
-    return_request__is_refunded
+      refunded_returns AS __refunded_returns,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', request_date) AS metric_time__month,
+        is_refunded AS return_request__is_refunded,
+        CASE WHEN NOT (
+          return_id IS NULL
+        ) THEN 1 ELSE 0 END AS refunded_returns
+      FROM fct_returns AS returns_src_10000
+    ) AS subq_2
+    WHERE
+      return_request__is_refunded
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(vouchers_used) AS __vouchers_used
+    SUM(__vouchers_used) AS __vouchers_used
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', claim_date) AS metric_time__month,
-      is_used AS voucher_claim__is_used,
-      CASE WHEN NOT voucher_claim_id IS NULL THEN 1 ELSE 0 END AS vouchers_used
-    FROM fct_voucher_claims AS voucher_claims_src_10000
-  ) AS subq_2
-  WHERE
-    voucher_claim__is_used
+      vouchers_used AS __vouchers_used,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', claim_date) AS metric_time__month,
+        is_used AS voucher_claim__is_used,
+        CASE WHEN NOT (
+          voucher_claim_id IS NULL
+        ) THEN 1 ELSE 0 END AS vouchers_used
+      FROM fct_voucher_claims AS voucher_claims_src_10000
+    ) AS subq_2
+    WHERE
+      voucher_claim__is_used
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

@@ -5,7 +5,7 @@ description = "dbt project that builds the views the agent reads, and defines it
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "dbt-core==1.12.7",
-    "dbt-spark[PyHive]==1.11.1",
+    "dbt-clickhouse==1.10.4",
 ]
 
 [tool.uv]

@@ -20,7 +20,7 @@ FROM fct_orders AS o
 CROSS JOIN bounds AS b
 LEFT JOIN ticketed AS t ON t.order_id = o.order_id
 WHERE o.is_confirmed
-    AND o.order_date >= date_sub(b.running_month, INTERVAL 2 MONTH)
-    AND o.order_date < date_sub(b.running_month, INTERVAL 1 MONTH)
+    AND o.order_date >= b.running_month - INTERVAL 2 MONTH
+    AND o.order_date < b.running_month - INTERVAL 1 MONTH
 GROUP BY 1
 ORDER BY contact_rate DESC

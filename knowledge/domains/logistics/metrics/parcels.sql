@@ -4,8 +4,10 @@ SELECT
   SUM(__parcels) AS parcels
 FROM (
   SELECT
-    DATE_TRUNC('MONTH', ship_date) AS metric_time__month,
-    CASE WHEN NOT shipment_id IS NULL THEN 1 ELSE 0 END AS __parcels
+    dateTrunc('MONTH', ship_date) AS metric_time__month,
+    CASE WHEN NOT (
+      shipment_id IS NULL
+    ) THEN 1 ELSE 0 END AS __parcels
   FROM fct_shipments AS parcels_src_10000
 ) AS subq_3
 GROUP BY

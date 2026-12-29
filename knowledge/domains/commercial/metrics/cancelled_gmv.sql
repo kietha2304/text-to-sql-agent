@@ -5,17 +5,22 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(cancelled_gmv) AS __cancelled_gmv
+    SUM(__cancelled_gmv) AS __cancelled_gmv
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', order_date) AS metric_time__month,
-      is_confirmed AS order__is_confirmed,
-      is_cancelled AS order__is_cancelled,
-      items_amount_usd AS cancelled_gmv
-    FROM fct_orders AS orders_src_10000
-  ) AS subq_2
-  WHERE
-    order__is_confirmed AND order__is_cancelled
+      cancelled_gmv AS __cancelled_gmv,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', order_date) AS metric_time__month,
+        is_confirmed AS order__is_confirmed,
+        is_cancelled AS order__is_cancelled,
+        items_amount_usd AS cancelled_gmv
+      FROM fct_orders AS orders_src_10000
+    ) AS subq_2
+    WHERE
+      order__is_confirmed AND order__is_cancelled
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

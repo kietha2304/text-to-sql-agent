@@ -12,6 +12,8 @@ from typing import Any
 
 import sqlglot
 from metricflow.engine.metricflow_engine import MetricFlowEngine, MetricFlowQueryRequest
+from metricflow.protocols.sql_client import SqlEngine
+from metricflow.sql.render.clickhouse import ClickHouseSqlPlanRenderer
 from metricflow_semantic_interfaces.implementations.semantic_manifest import (
     PydanticSemanticManifest,
 )
@@ -24,7 +26,6 @@ from metricflow_semantics.model.semantic_manifest_lookup import SemanticManifest
 from sqlglot import exp
 
 from gateway.errors import GatewayError
-from gateway.metricflow_starrocks import SqlWriter
 
 log = logging.getLogger(__name__)
 for library in ("metricflow", "metricflow_semantics"):  # they log every step of every query
@@ -34,6 +35,27 @@ for library in ("metricflow", "metricflow_semantics"):  # they log every step of
 # Tables get this one on the way in, and lose it on the way out.
 SCHEMA = "metricflow"
 Value = str | int | float | bool
+
+
+class SqlWriter:
+    """What MetricFlow asks of a database client, for writing SQL only.
+
+    It cannot run anything, so MetricFlow has no way around the gateway's checks.
+    """
+
+    sql_engine_type = SqlEngine.CLICKHOUSE
+    sql_plan_renderer = ClickHouseSqlPlanRenderer()
+
+    def query(self, *args, **kwargs):
+        raise RuntimeError("MetricFlow only writes SQL here. The gateway runs it.")
+
+    execute = dry_run = query
+
+    def close(self) -> None:
+        pass
+
+    def render_bind_parameter_key(self, bind_parameter_key: str) -> str:
+        raise RuntimeError("Bind parameters are not used.")
 
 
 @dataclass(frozen=True)
@@ -135,6 +157,9 @@ class MetricLayer:
             raise GatewayError(f"MetricFlow cannot answer this: {error}") from error
 
         query = sqlglot.parse_one(sql, read=dialect)
+        # MetricFlow ends with SETTINGS join_use_nulls = 1. The gateway refuses settings in a query,
+        # and always has that one on: see engines/clickhouse.py.
+        query.set("settings", None)
         for table in query.find_all(exp.Table):
             if table.db == SCHEMA:
                 table.set("db", None)

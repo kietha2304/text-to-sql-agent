@@ -4,11 +4,11 @@ SELECT
   COALESCE(__live_orders, 0) AS live_orders
 FROM (
   SELECT
-    DATE_TRUNC('MONTH', session_date) AS metric_time__month,
+    dateTrunc('MONTH', session_date) AS metric_time__month,
     SUM(orders) AS __live_orders
   FROM fct_live_sessions AS live_sessions_src_10000
   GROUP BY
-    DATE_TRUNC('MONTH', session_date)
+    dateTrunc('MONTH', session_date)
 ) AS subq_4
 ORDER BY
   metric_time__month

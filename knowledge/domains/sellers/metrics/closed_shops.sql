@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(closed_shops) AS __closed_shops
+    SUM(__closed_shops) AS __closed_shops
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', change_date) AS metric_time__month,
-      to_status AS shop_status_change__to_status,
-      CASE WHEN NOT status_change_id IS NULL THEN 1 ELSE 0 END AS closed_shops
-    FROM fct_shop_status_changes AS shop_status_changes_src_10000
-  ) AS subq_2
-  WHERE
-    shop_status_change__to_status = 'closed'
+      closed_shops AS __closed_shops,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', change_date) AS metric_time__month,
+        to_status AS shop_status_change__to_status,
+        CASE WHEN NOT (
+          status_change_id IS NULL
+        ) THEN 1 ELSE 0 END AS closed_shops
+      FROM fct_shop_status_changes AS shop_status_changes_src_10000
+    ) AS subq_2
+    WHERE
+      shop_status_change__to_status = 'closed'
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

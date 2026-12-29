@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(refunds) AS __refunds
+    SUM(__refunds) AS __refunds
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', refund_date) AS metric_time__month,
-      refund_status AS refund__refund_status,
-      CASE WHEN NOT refund_id IS NULL THEN 1 ELSE 0 END AS refunds
-    FROM fct_refunds AS refunds_src_10000
-  ) AS subq_2
-  WHERE
-    refund__refund_status = 'completed'
+      refunds AS __refunds,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', refund_date) AS metric_time__month,
+        refund_status AS refund__refund_status,
+        CASE WHEN NOT (
+          refund_id IS NULL
+        ) THEN 1 ELSE 0 END AS refunds
+      FROM fct_refunds AS refunds_src_10000
+    ) AS subq_2
+    WHERE
+      refund__refund_status = 'completed'
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

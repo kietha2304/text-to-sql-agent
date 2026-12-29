@@ -5,17 +5,24 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(reviews_with_reply) AS __reviews_with_reply
+    SUM(__reviews_with_reply) AS __reviews_with_reply
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', review_date) AS metric_time__month,
-      is_published AS review__is_published,
-      has_seller_reply AS review__has_seller_reply,
-      CASE WHEN NOT review_id IS NULL THEN 1 ELSE 0 END AS reviews_with_reply
-    FROM fct_product_reviews AS reviews_src_10000
-  ) AS subq_2
-  WHERE
-    review__is_published AND review__has_seller_reply
+      reviews_with_reply AS __reviews_with_reply,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', review_date) AS metric_time__month,
+        is_published AS review__is_published,
+        has_seller_reply AS review__has_seller_reply,
+        CASE WHEN NOT (
+          review_id IS NULL
+        ) THEN 1 ELSE 0 END AS reviews_with_reply
+      FROM fct_product_reviews AS reviews_src_10000
+    ) AS subq_2
+    WHERE
+      review__is_published AND review__has_seller_reply
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

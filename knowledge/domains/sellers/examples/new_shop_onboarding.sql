@@ -30,9 +30,9 @@ SELECT
     count(v.shop_id) AS shops_verified,
     count(l.shop_id) AS shops_with_listing,
     count(o.shop_id) AS shops_with_sale,
-    round(avg(timestampdiff(SECOND, s.joined_at, v.verified_at) / 86400), 1) AS average_days_to_verify,
-    round(avg(timestampdiff(SECOND, s.joined_at, l.first_listed_at) / 86400), 1) AS average_days_to_first_listing,
-    round(avg(timestampdiff(SECOND, s.joined_at, o.first_sold_at) / 86400), 1) AS average_days_to_first_sale
+    round(avg(dateDiff('second', s.joined_at, v.verified_at) / 86400), 1) AS average_days_to_verify,
+    round(avg(dateDiff('second', s.joined_at, l.first_listed_at) / 86400), 1) AS average_days_to_first_listing,
+    round(avg(dateDiff('second', s.joined_at, o.first_sold_at) / 86400), 1) AS average_days_to_first_sale
 FROM dim_shops AS s
 CROSS JOIN (SELECT date_trunc('month', min(first_order_date)) AS first_month FROM dim_buyers) AS b
 LEFT JOIN verified AS v ON v.shop_id = s.shop_id

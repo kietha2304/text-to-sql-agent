@@ -1,6 +1,6 @@
 """The agent with the real gateway. The model is scripted.
 
-The last test needs a throwaway StarRocks, whose port is in STARROCKS_TEST_PORT.
+The last test needs a throwaway ClickHouse, whose port is in CLICKHOUSE_TEST_PORT.
 """
 
 import json
@@ -28,15 +28,15 @@ async def test_a_gateway_that_does_not_start_gives_one_readable_error(tmp_path):
     with pytest.raises(AgentError, match="not found"):
         async with gateway_tools(settings):
             pass
-    settings.write_text("GATEWAY_ENGINE=starrocks\n")  # nothing else
+    settings.write_text("GATEWAY_ENGINE=clickhouse\n")  # nothing else
     with pytest.raises(AgentError, match="The gateway stopped"):
         async with gateway_tools(settings):
             pass
 
 
 async def test_answers_with_a_chart_from_the_real_gateway(tmp_path):
-    if "STARROCKS_TEST_PORT" not in os.environ:
-        pytest.skip("STARROCKS_TEST_PORT is not set")
+    if "CLICKHOUSE_TEST_PORT" not in os.environ:
+        pytest.skip("CLICKHOUSE_TEST_PORT is not set")
     folder = tmp_path / "a folder with spaces"  # like the one this project is in
     command = ["uv", "run", "--project", "gateway", "python", "-m", "agent.tests.sample_data"]
     subprocess.run([*command, str(folder)], cwd=ROOT, check=True)

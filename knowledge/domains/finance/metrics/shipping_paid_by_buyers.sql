@@ -4,7 +4,7 @@ SELECT
   SUM(__shipping_paid_by_buyers) AS shipping_paid_by_buyers
 FROM (
   SELECT
-    DATE_TRUNC('MONTH', release_date) AS metric_time__month,
+    dateTrunc('MONTH', release_date) AS metric_time__month,
     shipping_fee_paid_by_buyer * usd_rate AS __shipping_paid_by_buyers
   FROM fct_settlements AS settlements_src_10000
 ) AS subq_3

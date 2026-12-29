@@ -5,16 +5,21 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(affiliate_commission) AS __affiliate_commission
+    SUM(__affiliate_commission) AS __affiliate_commission
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', order_date) AS metric_time__month,
-      conversion_status AS affiliate_conversion__conversion_status,
-      commission_amount_usd AS affiliate_commission
-    FROM fct_affiliate_conversions AS affiliate_conversions_src_10000
-  ) AS subq_2
-  WHERE
-    affiliate_conversion__conversion_status IN ('approved', 'paid')
+      affiliate_commission AS __affiliate_commission,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', order_date) AS metric_time__month,
+        conversion_status AS affiliate_conversion__conversion_status,
+        commission_amount_usd AS affiliate_commission
+      FROM fct_affiliate_conversions AS affiliate_conversions_src_10000
+    ) AS subq_2
+    WHERE
+      affiliate_conversion__conversion_status IN ('approved', 'paid')
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

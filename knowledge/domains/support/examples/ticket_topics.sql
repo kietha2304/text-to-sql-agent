@@ -6,10 +6,10 @@ WITH recent AS (
     SELECT
         t.requester_type,
         t.ticket_category,
-        CASE WHEN t.open_date >= date_sub(x.last_day, INTERVAL 28 DAY) THEN 1 ELSE 0 END AS is_latest
+        CASE WHEN t.open_date >= x.last_day - INTERVAL 28 DAY THEN 1 ELSE 0 END AS is_latest
     FROM fct_support_tickets AS t
     CROSS JOIN (SELECT max(open_date) AS last_day FROM fct_support_tickets) AS x
-    WHERE t.open_date < x.last_day AND t.open_date >= date_sub(x.last_day, INTERVAL 56 DAY)
+    WHERE t.open_date < x.last_day AND t.open_date >= x.last_day - INTERVAL 56 DAY
 )
 
 SELECT

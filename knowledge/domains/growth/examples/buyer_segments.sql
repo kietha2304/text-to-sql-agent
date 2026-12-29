@@ -12,8 +12,8 @@ WITH scored AS (
         b.user_id,
         b.orders,
         b.lifetime_gmv_usd,
-        datediff(t.as_of_date, b.last_order_date) AS recency_days,
-        ntile(5) OVER (PARTITION BY b.market_code ORDER BY datediff(t.as_of_date, b.last_order_date) DESC, b.user_id) AS r,
+        dateDiff('day', b.last_order_date, t.as_of_date) AS recency_days,
+        ntile(5) OVER (PARTITION BY b.market_code ORDER BY dateDiff('day', b.last_order_date, t.as_of_date) DESC, b.user_id) AS r,
         ntile(5) OVER (PARTITION BY b.market_code ORDER BY b.orders, b.user_id) AS f,
         ntile(5) OVER (PARTITION BY b.market_code ORDER BY b.lifetime_gmv_usd, b.user_id) AS m
     FROM dim_buyers AS b

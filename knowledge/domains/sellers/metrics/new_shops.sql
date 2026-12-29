@@ -8,8 +8,10 @@ FROM (
     SUM(__new_shops) AS __new_shops
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', joined_date) AS metric_time__month,
-      CASE WHEN NOT shop_id IS NULL THEN 1 ELSE 0 END AS __new_shops
+      dateTrunc('MONTH', joined_date) AS metric_time__month,
+      CASE WHEN NOT (
+        shop_id IS NULL
+      ) THEN 1 ELSE 0 END AS __new_shops
     FROM dim_shops AS shops_src_10000
   ) AS subq_3
   GROUP BY

@@ -11,14 +11,14 @@ WITH months AS (
 sales AS (
     SELECT
         o.market_code,
-        o.order_date >= date_sub(m.this_month, INTERVAL 1 MONTH) AS is_last_month,
+        o.order_date >= m.this_month - INTERVAL 1 MONTH AS is_last_month,
         count(DISTINCT o.user_id) AS buyers,
         count(*) AS orders,
         sum(o.items_amount_usd) AS gmv_usd
     FROM fct_orders o
     CROSS JOIN months m
     WHERE o.is_confirmed AND NOT o.is_cancelled
-        AND o.order_date >= date_sub(m.this_month, INTERVAL 2 MONTH)
+        AND o.order_date >= m.this_month - INTERVAL 2 MONTH
         AND o.order_date < m.this_month
     GROUP BY 1, 2
 )

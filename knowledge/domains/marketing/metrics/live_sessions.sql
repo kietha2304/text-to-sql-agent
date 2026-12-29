@@ -8,8 +8,10 @@ FROM (
     SUM(__live_sessions) AS __live_sessions
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', session_date) AS metric_time__month,
-      CASE WHEN NOT live_session_id IS NULL THEN 1 ELSE 0 END AS __live_sessions
+      dateTrunc('MONTH', session_date) AS metric_time__month,
+      CASE WHEN NOT (
+        live_session_id IS NULL
+      ) THEN 1 ELSE 0 END AS __live_sessions
     FROM fct_live_sessions AS live_sessions_src_10000
   ) AS subq_3
   GROUP BY

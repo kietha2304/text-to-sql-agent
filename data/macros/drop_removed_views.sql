@@ -5,10 +5,9 @@
     {% for node in graph.nodes.values() if node.resource_type == "model" %}
       {% do wanted.append(node.alias) %}
     {% endfor %}
-    {% set views = "internal_mcp_writer." ~ target.schema %}
-    {% for row in run_query("SHOW VIEWS IN " ~ views).rows if row["viewName"] not in wanted %}
-      {% do log("Dropping view " ~ row["viewName"] ~ ", which is no longer in the project", info=true) %}
-      {% do run_query("DROP VIEW " ~ views ~ ".`" ~ row["viewName"] ~ "`") %}
+    {% for row in run_query("SELECT name FROM system.tables WHERE database = '" ~ target.schema ~ "'").rows if row["name"] not in wanted %}
+      {% do log("Dropping view " ~ row["name"] ~ ", which is no longer in the project", info=true) %}
+      {% do run_query("DROP VIEW " ~ target.schema ~ ".`" ~ row["name"] ~ "`") %}
     {% endfor %}
   {% endif %}
 {% endmacro %}

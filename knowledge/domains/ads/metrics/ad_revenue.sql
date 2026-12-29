@@ -4,11 +4,11 @@ SELECT
   COALESCE(__ad_revenue, 0) AS ad_revenue
 FROM (
   SELECT
-    DATE_TRUNC('MONTH', stat_date) AS metric_time__month,
+    dateTrunc('MONTH', stat_date) AS metric_time__month,
     SUM(spend_usd) AS __ad_revenue
   FROM fct_ad_daily AS ad_results_src_10000
   GROUP BY
-    DATE_TRUNC('MONTH', stat_date)
+    dateTrunc('MONTH', stat_date)
 ) AS subq_4
 ORDER BY
   metric_time__month

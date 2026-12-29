@@ -5,17 +5,24 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(recovered_checkouts) AS __recovered_checkouts
+    SUM(__recovered_checkouts) AS __recovered_checkouts
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', checkout_date) AS metric_time__month,
-      is_paid AS checkout__is_paid,
-      failed_payment_attempts > 0 AS checkout__has_failed_payment,
-      CASE WHEN NOT checkout_id IS NULL THEN 1 ELSE 0 END AS recovered_checkouts
-    FROM fct_checkouts AS checkouts_src_10000
-  ) AS subq_2
-  WHERE
-    checkout__has_failed_payment AND checkout__is_paid
+      recovered_checkouts AS __recovered_checkouts,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', checkout_date) AS metric_time__month,
+        is_paid AS checkout__is_paid,
+        failed_payment_attempts > 0 AS checkout__has_failed_payment,
+        CASE WHEN NOT (
+          checkout_id IS NULL
+        ) THEN 1 ELSE 0 END AS recovered_checkouts
+      FROM fct_checkouts AS checkouts_src_10000
+    ) AS subq_2
+    WHERE
+      checkout__has_failed_payment AND checkout__is_paid
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

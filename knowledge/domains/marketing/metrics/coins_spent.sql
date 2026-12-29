@@ -5,16 +5,21 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(coins_spent) AS __coins_spent
+    SUM(__coins_spent) AS __coins_spent
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', transaction_date) AS metric_time__month,
-      transaction_type AS coin_change__transaction_type,
-      -coins AS coins_spent
-    FROM fct_coin_transactions AS coin_changes_src_10000
-  ) AS subq_2
-  WHERE
-    coin_change__transaction_type IN ('spent_order', 'refunded')
+      coins_spent AS __coins_spent,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', transaction_date) AS metric_time__month,
+        transaction_type AS coin_change__transaction_type,
+        -coins AS coins_spent
+      FROM fct_coin_transactions AS coin_changes_src_10000
+    ) AS subq_2
+    WHERE
+      coin_change__transaction_type IN ('spent_order', 'refunded')
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

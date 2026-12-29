@@ -16,7 +16,7 @@ attempts AS (
         count(*) OVER (PARTITION BY p.payment_method_type) AS method_attempts
     FROM fct_payments AS p
     CROSS JOIN latest AS l
-    WHERE p.payment_date >= date_sub(l.this_month, INTERVAL 1 MONTH) AND p.payment_date < l.this_month
+    WHERE p.payment_date >= l.this_month - INTERVAL 1 MONTH AND p.payment_date < l.this_month
 )
 
 SELECT

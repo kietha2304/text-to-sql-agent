@@ -37,8 +37,7 @@ analytics-agent/
 ├── gateway/                         # MCP server, the only way to reach data
 │   ├── server.py                    # starts the MCP server and registers the tools
 │   ├── metric_layer.py              # MetricFlow writes the SQL of a metric
-│   ├── metricflow_starrocks.py      # teaches MetricFlow StarRocks
-│   ├── engines/                     # one connector per data platform (StarRocks today)
+│   ├── engines/                     # one connector per data platform (ClickHouse today)
 │   ├── tools/                       # list_metrics, query_metrics, describe_table, run_sql
 │   ├── guard/                       # AST checks on generated SQL
 │   ├── scoping/                     # account from auth, scoped credentials, workspace

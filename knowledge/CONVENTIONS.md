@@ -46,9 +46,10 @@ ID Indonesia, MY Malaysia, PH Philippines, SG Singapore, TH Thailand, VN Vietnam
 
 ## SQL
 
-- StarRocks dialect. Use table names without a prefix: `fct_orders`, not `internal_mcp.fct_orders`.
-- Months: `date_trunc('month', order_date)`. Date arithmetic: `date_sub(day, INTERVAL 30 DAY)`.
-- Results stop at 1,000 rows, so aggregate in SQL. Divide with `nullif(x, 0)`.
+- ClickHouse dialect. Use table names without a prefix: `fct_orders`, not `internal_mcp.fct_orders`.
+- Months: `date_trunc('month', order_date)`. Date arithmetic: `day - INTERVAL 30 DAY`. Days between: `dateDiff('day', first, last)`.
+- Median: `quantileExactInclusive(0.5)(x)`.
+- Results stop at 1,000 rows, so aggregate in SQL. `/` gives an exact result, also for amounts, and NULL when dividing by zero.
 - True and false come back as 1 and 0.
 - On the large facts (`fct_orders`, `fct_order_items`, `fct_product_daily`, `fct_ad_daily`, `fct_parcel_scans`, `fct_inventory_movements`), filter on the date column to stay inside the time limit.
 

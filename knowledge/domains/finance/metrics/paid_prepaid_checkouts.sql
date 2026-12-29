@@ -5,17 +5,24 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(paid_prepaid_checkouts) AS __paid_prepaid_checkouts
+    SUM(__paid_prepaid_checkouts) AS __paid_prepaid_checkouts
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', checkout_date) AS metric_time__month,
-      payment_method_type AS checkout__payment_method_type,
-      is_paid AS checkout__is_paid,
-      CASE WHEN NOT checkout_id IS NULL THEN 1 ELSE 0 END AS paid_prepaid_checkouts
-    FROM fct_checkouts AS checkouts_src_10000
-  ) AS subq_2
-  WHERE
-    checkout__payment_method_type <> 'cod' AND checkout__is_paid
+      paid_prepaid_checkouts AS __paid_prepaid_checkouts,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', checkout_date) AS metric_time__month,
+        payment_method_type AS checkout__payment_method_type,
+        is_paid AS checkout__is_paid,
+        CASE WHEN NOT (
+          checkout_id IS NULL
+        ) THEN 1 ELSE 0 END AS paid_prepaid_checkouts
+      FROM fct_checkouts AS checkouts_src_10000
+    ) AS subq_2
+    WHERE
+      checkout__payment_method_type <> 'cod' AND checkout__is_paid
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

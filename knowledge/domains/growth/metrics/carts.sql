@@ -4,8 +4,10 @@ SELECT
   SUM(__carts) AS carts
 FROM (
   SELECT
-    DATE_TRUNC('MONTH', cart_date) AS metric_time__month,
-    CASE WHEN NOT cart_id IS NULL THEN 1 ELSE 0 END AS __carts
+    dateTrunc('MONTH', cart_date) AS metric_time__month,
+    CASE WHEN NOT (
+      cart_id IS NULL
+    ) THEN 1 ELSE 0 END AS __carts
   FROM fct_carts AS carts_src_10000
 ) AS subq_3
 GROUP BY

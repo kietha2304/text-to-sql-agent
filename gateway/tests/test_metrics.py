@@ -118,7 +118,6 @@ def test_every_grain(gateway, grain):
 
 
 def test_a_ratio_with_order_and_limit(gateway):
-    """StarRocks 4.1 fails to plan this without the setting in engines/starrocks.py."""
     names = ["customer"]
     result = query_metrics(gateway, ["mrr_per_customer"], names, order_by=names, limit=5)
     assert result.rows == [["c1", 30.5], ["c2", 30.0]]
@@ -132,7 +131,7 @@ def test_a_name_that_is_a_reserved_word(gateway):
 def test_calls_at_the_same_time(gateway):
     def ask(number):
         month = "metric_time__month" if number % 2 else "metric_time__quarter"
-        return build_query(gateway, ["total", "mrr"], [month], [], [], None).sql("starrocks")
+        return build_query(gateway, ["total", "mrr"], [month], [], [], None).sql("clickhouse")
 
     expected = [ask(0), ask(1)]
     with ThreadPoolExecutor(8) as pool:

@@ -19,7 +19,7 @@ a list of tools with descriptions and inputs. The agent reads the list, picks a 
 it. The server does the work and returns the result. The agent never sees a database password.
 
 ```text
-agent ── MCP ──> server.py ──> tools/ ──> pipeline.py ──> engines/ ──> StarRocks
+agent ── MCP ──> server.py ──> tools/ ──> pipeline.py ──> engines/ ──> ClickHouse
                                               │
                                               ├─ 1. guard/    one SELECT, approved functions
                                               ├─ 2. scoping/  approved tables, and one account's rows if set
@@ -36,7 +36,6 @@ agent ── MCP ──> server.py ──> tools/ ──> pipeline.py ──> en
 | `scoping/` | Allows only approved tables, and limits them to one account if set |
 | `catalog.py` | Reads the available tables from the dbt manifest |
 | `metric_layer.py` | Reads the metrics, and has MetricFlow write their SQL |
-| `metricflow_starrocks.py` | Teaches MetricFlow to write StarRocks SQL |
 | `engines/` | One connector per data platform |
 | `config.py` | Reads the settings |
 
@@ -48,7 +47,7 @@ The agent sends this to `run_sql`:
 SELECT status, count(*) AS n FROM fct_subscriptions GROUP BY status
 ```
 
-With `GATEWAY_AUDIENCE=account` and the account `acme`, StarRocks receives roughly this:
+With `GATEWAY_AUDIENCE=account` and the account `acme`, ClickHouse receives roughly this:
 
 ```sql
 SELECT status, COUNT(*) AS n
@@ -101,11 +100,26 @@ behind dbt's metrics, turns a call into SQL. It never connects to the database: 
   on) and `market`.
 - Growth and running totals need `metric_time` in `group_by`.
 
-MetricFlow does not support StarRocks. `metricflow_starrocks.py` adds it from the outside, without changing MetricFlow.
-
 The tables and metrics come from the files dbt writes to `data/target/`. `GATEWAY_TABLES` chooses which tables are
 available, and a metric is only offered if all its tables are. If the setting is empty, the tables are the ones under the
 `analytics_agent` exposure in dbt.
+
+### SQL that means what it says
+
+ClickHouse reads some standard SQL differently, mostly without an error. So the gateway changes a few things before it
+runs a query, whoever wrote it. The code is in `engines/clickhouse.py`.
+
+| In the query | ClickHouse on its own | Through the gateway |
+| --- | --- | --- |
+| `1.00 / 3`, with amounts | `0.33`: it keeps the decimals of the first number | `0.3333…` |
+| Dividing by zero | An error | `NULL` |
+| `LEFT JOIN` without a match | `0` or an empty text | `NULL` |
+| `CAST(NULL AS Float64)` | An error | `NULL` |
+| `date_trunc('month', day) AS day ... WHERE day > ...` | Filters on the month | Filters on the column `day` |
+| `ORDER BY` or `LIMIT` after a `UNION` | Only for the last part | For the whole result |
+| `SELECT o.shop_id` in a join | Can be called `o.shop_id` | `shop_id` |
+
+SQL copied from `knowledge/` into another client can therefore give other numbers there, mostly rates.
 
 ## Safety
 
@@ -115,20 +129,21 @@ Two separate layers stop writes:
 
 1. **SQL guard:** the query is parsed into a syntax tree, and anything other than one plain
    `SELECT` is refused.
-2. **Database user:** it has `SELECT` only. The gateway checks its privileges at startup and will
-   not start if it can write.
+2. **Database user:** it has `SELECT` only, and ClickHouse's `readonly = 1`. The gateway checks both at startup and
+   will not start if the user can write or change settings.
 
-Keep both. StarRocks lets a `SELECT`-only user create temporary tables, write query results to files,
-and read files on the server. No grant prevents that, so only the guard stops it.
+Keep both. A read-only user can still make ClickHouse wait with `sleep()`, look at its settings and see the server's
+name, so only the guard stops that.
 
 | Refused | Example |
 | --- | --- |
 | Writes | `INSERT`, `UPDATE`, `DELETE`, `MERGE`, `TRUNCATE` |
 | Schema changes | `CREATE`, `ALTER`, `DROP` |
 | Hidden writes | `SELECT 1; DROP TABLE t`, or a write after `WITH` |
-| Commands and settings | `SET`, `GRANT`, `CALL`, `SHOW`, and hints that change the timeout |
-| Other data | `FILES()`, `information_schema`, other databases, unlisted tables |
-| Unknown functions | `sleep()`, or any function the parser does not recognize |
+| Commands and settings | `SET`, `GRANT`, `CALL`, `SHOW`, and `SETTINGS` after a query |
+| Other data | `file()`, `url()`, `system`, other databases, unlisted tables |
+| Unknown functions | `sleep()`, or any function the parser does not recognize. Also `arrayMap()` and `APPLY`, which run a function by its name |
+| Letters outside a-z without quotes | `‘text’`: ClickHouse reads these as quotes, and the parser does not |
 
 ### Who sees which rows
 
@@ -148,11 +163,11 @@ Queries stop after 30 seconds and return at most 1,000 rows. Both can be changed
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/) and a StarRocks that can read the dbt models. Run the commands from the repository root.
+You need [uv](https://docs.astral.sh/uv/) and a ClickHouse that has the dbt models. Run the commands from the repository root.
 
-1. Create a read-only StarRocks user. The `e2e-data-platform` setup creates one called `internal_mcp_reader`,
-   which reads `internal_mcp`. Run `make passwords` there to see its password. For another StarRocks, use
-   `infra/policies/starrocks_readonly.sql`.
+1. Create a read-only ClickHouse user. The `e2e-data-platform` setup creates one called `internal_mcp_reader`,
+   which reads `internal_mcp`. Run `make passwords` there to see its password. For another ClickHouse, use
+   `infra/policies/clickhouse_readonly.sql`.
 2. Build the views: see [`data/`](../data/README.md#run-it). This also writes the files that list the tables and metrics.
    After any change there, restart the gateway.
 
@@ -160,14 +175,13 @@ You need [uv](https://docs.astral.sh/uv/) and a StarRocks that can read the dbt 
    each one.
 
    ```bash
-   GATEWAY_ENGINE=starrocks
+   GATEWAY_ENGINE=clickhouse
    GATEWAY_AUDIENCE=internal
    GATEWAY_TABLES=internal_mcp.*
-   STARROCKS_HOST=127.0.0.1
-   STARROCKS_PORT=9030
-   STARROCKS_CATALOG=lakehouse
-   STARROCKS_USER=internal_mcp_reader
-   STARROCKS_PASSWORD=
+   CLICKHOUSE_HOST=127.0.0.1
+   CLICKHOUSE_PORT=8123
+   CLICKHOUSE_USER=internal_mcp_reader
+   CLICKHOUSE_PASSWORD=
    ```
 
 4. Connect a client. The server talks over stdin and stdout, so the client starts it for you.
@@ -188,18 +202,18 @@ You need [uv](https://docs.astral.sh/uv/) and a StarRocks that can read the dbt 
 
 | Message | Fix |
 | --- | --- |
-| `Set STARROCKS_HOST` (or another name) | Fill in that setting in `gateway/.env` |
+| `Set CLICKHOUSE_HOST` (or another name) | Fill in that setting in `gateway/.env` |
 | `dbt manifest not found` | Repeat step 2, and check `GATEWAY_MANIFEST` |
 | `matches no dbt model` | Fix the name in `GATEWAY_TABLES`, or repeat step 2 if the model is new |
-| `The StarRocks user is not read-only` | Use the user from step 1, not `root` |
+| `The ClickHouse user is not read-only`, or `has the wrong settings` | Use the user from step 1 |
 | `has no documented ... column` | Add the column to the model's YAML, mark the table as shared, or leave it out |
-| `Cannot check the StarRocks user's privileges` | Check that StarRocks is running, and check the host, port and password |
+| `Cannot check the ClickHouse user's privileges` | Check that ClickHouse is running, and check the host, port and password |
 
 ## Settings
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `GATEWAY_ENGINE` | `starrocks` | The data platform. Only `starrocks` for now. |
+| `GATEWAY_ENGINE` | `clickhouse` | The data platform. Only `clickhouse` for now. |
 | `GATEWAY_AUDIENCE` | Required | `internal` (every row) or `account` (one account's rows) |
 | `GATEWAY_ACCOUNT_COLUMN` | Required for `account` | Column to filter by, such as `shop_id` |
 | `GATEWAY_ACCOUNT_ID` | Required for `account` | The account whose rows are returned |
@@ -207,32 +221,31 @@ You need [uv](https://docs.astral.sh/uv/) and a StarRocks that can read the dbt 
 | `GATEWAY_MANIFEST` | `data/target/manifest.json` | Path to the dbt manifest. `semantic_manifest.json`, with the metrics, must be next to it. |
 | `GATEWAY_MAX_ROWS` | `1000` | Most rows a query can return |
 | `GATEWAY_TIMEOUT_SECONDS` | `30` | Query time limit |
-| `STARROCKS_HOST` | Required | |
-| `STARROCKS_PORT` | `9030` | The MySQL protocol port |
-| `STARROCKS_CATALOG` | Empty | External catalog, such as `lakehouse`. dbt says which database each table is in. |
-| `STARROCKS_DATABASE` | Empty | One database that holds every table. Set this or the catalog, not both. |
-| `STARROCKS_USER` | Required | Must be read-only |
-| `STARROCKS_PASSWORD` | Empty | |
-| `STARROCKS_SSL_CA` | Empty | Path to a CA certificate, which turns on TLS |
+| `CLICKHOUSE_HOST` | Required | |
+| `CLICKHOUSE_PORT` | `8123` | The HTTP port |
+| `CLICKHOUSE_USER` | Required | Must be read-only |
+| `CLICKHOUSE_PASSWORD` | Empty | |
+| `CLICKHOUSE_SSL_CA` | Empty | Path to a CA certificate, which turns on TLS |
 
 ## Test it
 
-The tests log in as `root` without a password and try to do damage, so give them a throwaway
-StarRocks. **Never use the port of a server you care about.**
+The tests log in as an administrator without a password and try to do damage, so give them a throwaway
+ClickHouse. **Never use the port of a server you care about.**
 
 ```bash
-docker run -d --name gateway-test -p 127.0.0.1:19030:9030 starrocks/allin1-ubuntu:4.1.8
-# Wait about 30 seconds for it to start
-STARROCKS_TEST_PORT=19030 uv run --project gateway python -m pytest gateway/tests
+docker run -d --name gateway-test -p 127.0.0.1:18123:8123 -e CLICKHOUSE_SKIP_USER_SETUP=1 \
+  -e CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1 clickhouse/clickhouse-server:26.12.11.7
+# Wait about 5 seconds for it to start
+CLICKHOUSE_TEST_PORT=18123 uv run --project gateway python -m pytest gateway/tests
 docker rm -f gateway-test
 ```
 
-Without `STARROCKS_TEST_PORT`, the tests that need a server are skipped. CI runs all of them on
+Without `CLICKHOUSE_TEST_PORT`, the tests that need a server are skipped. CI runs all of them on
 every pull request that changes `gateway/` or `infra/`.
 
 `tests/test_select_only.py` attacks the guard with thousands of disguised and randomly mixed
-statements. Whatever the guard accepts is run as `root`, and the test fails if any data, table,
-user, grant or setting changed.
+statements. Whatever the guard accepts is run as the administrator. The test fails if any data, table, user,
+grant or setting changed, or if a query shows the rows of another account.
 
 ## Extend it
 
@@ -251,21 +264,19 @@ call `gateway.run()`, never the engine directly.
    write, so add them to `WRITES`. [sqlglot](https://github.com/tobymao/sqlglot)
    must support the dialect.
 
-**Upgrade MetricFlow:** the StarRocks part uses its internal classes, so its version is pinned. Run the tests,
-including StarRocks, before changing it.
+**Upgrade MetricFlow:** the gateway uses its internal classes, so its version is pinned. Run the tests, including
+ClickHouse, before changing it.
 
 **Upgrade sqlglot:** the guard depends on how it parses SQL, so its version is pinned. Run the
-tests, including StarRocks, before changing it.
+tests, including ClickHouse, before changing it.
 
 ## Current limits
 
 - **One audience per server.** The audience and account come from settings. For customers, the account
   must come from the login token before several of them share a gateway.
 - **Local only.** Remote clients need HTTP with login, which is not built yet.
-- **Metrics that count different people over a rolling window are too heavy.** Active buyers over the last 30 days, for
-  every day, ran out of memory on the local StarRocks. Counting them per month works.
-- **Not in MetricFlow for StarRocks:** percentiles that must return an existing value (`use_discrete_percentile`), times
-  finer than a second, and comparisons in a custom calendar.
-- **A few questions at a time.** The local StarRocks has two processor cores. Eight streams of metric queries without a
-  pause all got their answers, but a query then took about 1 second instead of 0.2. With less than 1.5 GB for its planner
-  (`STARROCKS_FE_HEAP_MB` in `e2e-data-platform`), StarRocks can run out of memory and restart.
+- **`coins_outstanding` is slow:** about 12 seconds. ClickHouse compares every coin movement with every day before it adds
+  them up. All other metrics take about a second or less.
+- **Not in MetricFlow for ClickHouse:** percentiles that must return an existing value (`use_discrete_percentile`).
+- **A few questions at a time.** The local ClickHouse has two processor cores. More questions at once all get their
+  answers, but wait for each other.

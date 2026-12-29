@@ -23,7 +23,7 @@ from gateway.tests.conftest import ACME, make_manifest, make_semantic_manifest
         "SELECT * FROM fct_subscriptions WHERE customer_id IN (SELECT customer_id FROM fct_subscriptions)",
         "SELECT b.* FROM fct_subscriptions a LEFT JOIN fct_subscriptions b ON a.account_id <> b.account_id OR 1 = 1",
         "SELECT (SELECT max(mrr_amount) FROM fct_subscriptions) AS m",
-        "SELECT b.* FROM (fct_subscriptions a JOIN fct_subscriptions b ON 1 = 1)",
+        "SELECT * FROM (fct_subscriptions a JOIN fct_subscriptions b ON 1 = 1)",
     ],
 )
 def test_other_account_is_never_returned(gateway, sql):

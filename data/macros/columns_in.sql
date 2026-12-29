@@ -1,13 +1,24 @@
-{# Every column that is really in a schema of the lakehouse, as [table, column]. `kind` is TABLES or VIEWS. #}
-{% macro columns_in(schema, kind) %}
+{# Every column that is really in the views, as [view, column]. #}
+{% macro columns_in_views() %}
   {% set found = [] %}
   {% if execute %}
-    {% for row in run_query("SHOW " ~ kind ~ " IN lakehouse." ~ schema).rows %}
-      {# DESCRIBE lists the columns first. What follows them starts with an empty name or a #. #}
-      {% set columns = namespace(ended=false) %}
-      {% for line in run_query("DESCRIBE TABLE lakehouse." ~ schema ~ ".`" ~ row[1] ~ "`").rows %}
-        {% if not line[0] or line[0].startswith("#") %}{% set columns.ended = true %}{% endif %}
-        {% if not columns.ended %}{% do found.append([row[1], line[0]]) %}{% endif %}
+    {% for row in run_query("SELECT table, name FROM system.columns WHERE database = '" ~ target.schema ~ "' ORDER BY table, position").rows %}
+      {% do found.append([row[0], row[1]]) %}
+    {% endfor %}
+  {% endif %}
+  {{ return(found) }}
+{% endmacro %}
+
+{# Every column that is really in a schema of the lakehouse, as [table, column]. #}
+{% macro columns_in_lakehouse(schema) %}
+  {% set found = [] %}
+  {% if execute %}
+    {# The filter on the name matters: the account may not list the other schemas, and asking fails. #}
+    {% set tables = run_query("SELECT name FROM system.tables WHERE database = 'lakehouse' AND name LIKE '" ~ schema ~ ".%'"
+      ~ " SETTINGS show_data_lake_catalogs_in_system_tables = 1").rows %}
+    {% for table in tables %}
+      {% for column in run_query("DESCRIBE TABLE lakehouse.`" ~ table[0] ~ "`").rows %}
+        {% do found.append([table[0].split(".", 1)[1], column[0]]) %}
       {% endfor %}
     {% endfor %}
   {% endif %}

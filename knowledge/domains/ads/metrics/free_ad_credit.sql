@@ -5,16 +5,21 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(free_ad_credit) AS __free_ad_credit
+    SUM(__free_ad_credit) AS __free_ad_credit
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', transaction_date) AS metric_time__month,
-      transaction_type AS ad_credit_transaction__transaction_type,
-      amount_usd AS free_ad_credit
-    FROM fct_ad_credit_transactions AS ad_credit_src_10000
-  ) AS subq_2
-  WHERE
-    ad_credit_transaction__transaction_type = 'free_credit'
+      free_ad_credit AS __free_ad_credit,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', transaction_date) AS metric_time__month,
+        transaction_type AS ad_credit_transaction__transaction_type,
+        amount_usd AS free_ad_credit
+      FROM fct_ad_credit_transactions AS ad_credit_src_10000
+    ) AS subq_2
+    WHERE
+      ad_credit_transaction__transaction_type = 'free_credit'
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

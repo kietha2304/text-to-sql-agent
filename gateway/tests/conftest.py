@@ -1,12 +1,12 @@
-"""Tests that need data run on a throwaway StarRocks, whose port is in STARROCKS_TEST_PORT.
+"""Tests that need data run on a throwaway ClickHouse, whose port is in CLICKHOUSE_TEST_PORT.
 
-They log in as root without a password, and create and drop the database `gateway_test`.
+They log in as its administrator without a password, and create and drop the database `gateway_test`.
 """
 
 import json
 import os
 
-import pymysql
+import clickhouse_connect
 import pytest
 from metricflow_semantic_interfaces.parsing.dir_to_model import (
     parse_yaml_files_to_semantic_manifest,
@@ -15,18 +15,18 @@ from metricflow_semantic_interfaces.parsing.objects import YamlConfigFile
 
 from gateway.catalog import Catalog
 from gateway.config import Account
-from gateway.engines.starrocks import StarRocksEngine
+from gateway.engines.clickhouse import ClickHouseEngine
 from gateway.pipeline import Gateway
 
 DATABASE = "gateway_test"
 PASSWORD = "test"
 COLUMNS = {
-    "subscription_id": "varchar(20)",
-    "account_id": "varchar(20)",
-    "customer_id": "varchar(20)",
-    "status": "varchar(20)",
-    "started_on": "date",
-    "mrr_amount": "decimal(18, 2)",
+    "subscription_id": "Nullable(String)",
+    "account_id": "Nullable(String)",
+    "customer_id": "Nullable(String)",
+    "status": "Nullable(String)",
+    "started_on": "Nullable(Date)",
+    "mrr_amount": "Nullable(Decimal(18, 2))",
 }
 ROWS = """
     ('s1', 'acme', 'c1', 'active', '2026-01-05', 10.50),
@@ -36,11 +36,11 @@ ROWS = """
     ('s5', 'other', 'c9', 'active', '2026-01-01', 999.00)
 """
 INVOICE_COLUMNS = {
-    "invoice_id": "varchar(20)",
-    "account_id": "varchar(20)",
-    "customer_id": "varchar(20)",
-    "paid_on": "date",
-    "amount": "decimal(18, 2)",
+    "invoice_id": "Nullable(String)",
+    "account_id": "Nullable(String)",
+    "customer_id": "Nullable(String)",
+    "paid_on": "Nullable(Date)",
+    "amount": "Nullable(Decimal(18, 2))",
 }
 # c1 has two invoices for two subscriptions: joining the tables would double both.
 INVOICE_ROWS = """
@@ -152,10 +152,10 @@ metric:
 ACME = Account("account_id", "acme")
 
 
-def make_model(name, columns, description):
+def make_model(schema, name, columns, description):
     return {
         "name": name,
-        "schema": "gateway_test",
+        "schema": schema,
         "description": description,
         "config": {},
         "columns": {
@@ -165,14 +165,14 @@ def make_model(name, columns, description):
     }
 
 
-def make_manifest():
+def make_manifest(schema=DATABASE):
     model = "model.analytics_agent.fct_subscriptions"
     invoices = "model.analytics_agent.fct_invoices"
     dates = "model.analytics_agent.dim_dates"
     nodes = {
-        model: make_model("fct_subscriptions", COLUMNS, "One row per subscription."),
-        invoices: make_model("fct_invoices", INVOICE_COLUMNS, "One row per invoice."),
-        dates: make_model("dim_dates", {"date_day": "date"}, "One row per day."),
+        model: make_model(schema, "fct_subscriptions", COLUMNS, "One row per subscription."),
+        invoices: make_model(schema, "fct_invoices", INVOICE_COLUMNS, "One row per invoice."),
+        dates: make_model(schema, "dim_dates", {"date_day": "Nullable(Date)"}, "One row per day."),
     }
     nodes[dates]["config"] = {"meta": {"shared": True}}
     return {
@@ -181,65 +181,73 @@ def make_manifest():
     }
 
 
-def make_semantic_manifest():
+def make_semantic_manifest(schema=DATABASE):
     """What dbt writes for MetricFlow, made from the same kind of YAML."""
-    files = [YamlConfigFile(filepath="metrics.yml", contents=METRICS)]
+    files = [YamlConfigFile(filepath="metrics.yml", contents=METRICS.replace(DATABASE, schema))]
     result = parse_yaml_files_to_semantic_manifest(files)
     assert not result.issues.has_blocking_issues, result.issues.to_pretty_json()
     return json.loads(result.semantic_manifest.json())
 
 
 def server_port() -> int:
-    if "STARROCKS_TEST_PORT" not in os.environ:
-        pytest.skip("STARROCKS_TEST_PORT is not set")
-    return int(os.environ["STARROCKS_TEST_PORT"])
+    if "CLICKHOUSE_TEST_PORT" not in os.environ:
+        pytest.skip("CLICKHOUSE_TEST_PORT is not set")
+    return int(os.environ["CLICKHOUSE_TEST_PORT"])
 
 
 def connect_as_root(port: int):
-    """Only a throwaway server has a root user without a password."""
-    return pymysql.connect(host="127.0.0.1", port=port, user="root", autocommit=True)
-
-
-def drop_sample(run, database: str) -> None:
-    run(f"DROP USER IF EXISTS '{database}_ro'@'%'")
-    run(f"DROP DATABASE IF EXISTS {database} FORCE")
-
-
-def create_sample(run, database: str) -> None:
-    """Create a database with a few rows, and a user who can only read it."""
-    drop_sample(run, database)
-    run(f"CREATE DATABASE {database}")
-    options = "PROPERTIES ('replication_num' = '1')"
-    columns = ", ".join(f"{name} {kind}" for name, kind in COLUMNS.items())
-    run(f"CREATE TABLE {database}.fct_subscriptions ({columns}) {options}")
-    run(f"INSERT INTO {database}.fct_subscriptions VALUES {ROWS}")
-    columns = ", ".join(f"{name} {kind}" for name, kind in INVOICE_COLUMNS.items())
-    run(f"CREATE TABLE {database}.fct_invoices ({columns}) {options}")
-    run(f"INSERT INTO {database}.fct_invoices VALUES {INVOICE_ROWS}")
-    run(f"CREATE TABLE {database}.dim_dates (date_day date) {options}")
-    run(
-        f"INSERT INTO {database}.dim_dates SELECT days_add('2026-01-01', generate_series) "
-        "FROM TABLE(generate_series(0, 120))"
+    """Only a throwaway server has an administrator without a password."""
+    return clickhouse_connect.get_client(
+        host="127.0.0.1", port=port, autogenerate_session_id=False, settings={"mutations_sync": 1}
     )
-    run(f"CREATE TABLE {database}.secrets (value varchar(20)) {options}")
-    run(f"INSERT INTO {database}.secrets VALUES ('hidden')")
-    run(f"CREATE USER '{database}_ro'@'%' IDENTIFIED BY '{PASSWORD}'")
-    run(f"GRANT SELECT ON ALL TABLES IN DATABASE {database} TO USER '{database}_ro'@'%'")
+
+
+def drop_sample(root, database: str) -> None:
+    root.command(f"DROP USER IF EXISTS {database}_ro")
+    root.command(f"DROP DATABASE IF EXISTS {database} SYNC")
+
+
+def create_sample(root, database: str) -> None:
+    """Create a database with a few rows, and a user who can only read it."""
+    drop_sample(root, database)
+    root.command(f"CREATE DATABASE {database}")
+
+    def table(name, columns, rows):
+        listed = ", ".join(f"{column} {kind}" for column, kind in columns.items())
+        root.command(f"CREATE TABLE {database}.{name} ({listed}) ENGINE = MergeTree ORDER BY ()")
+        root.command(f"INSERT INTO {database}.{name} {rows}")
+
+    table("fct_subscriptions", COLUMNS, f"VALUES {ROWS}")
+    table("fct_invoices", INVOICE_COLUMNS, f"VALUES {INVOICE_ROWS}")
+    days = "SELECT toDate('2026-01-01') + number FROM numbers(121)"
+    table("dim_dates", {"date_day": "Nullable(Date)"}, days)
+    table("secrets", {"value": "String"}, "VALUES ('hidden')")
+    create_reader(root, f"{database}_ro")
+    root.command(f"GRANT SELECT ON {database}.* TO {database}_ro")
+
+
+def create_reader(root, name: str, readonly: int = 1) -> None:
+    """A user set up as in infra/policies/clickhouse_readonly.sql, without any privileges yet."""
+    root.command(f"DROP USER IF EXISTS {name}")
+    root.command(
+        f"CREATE USER {name} IDENTIFIED BY '{PASSWORD}' SETTINGS readonly = {readonly}, "
+        "join_use_nulls = 1, prefer_column_name_to_alias = 1, cast_keep_nullable = 1, "
+        "max_execution_time = 30 CHANGEABLE_IN_READONLY"
+    )
 
 
 @pytest.fixture(scope="session")
 def root():
-    """A root cursor on the throwaway server, with the sample data in place."""
-    connection = connect_as_root(server_port())
-    cursor = connection.cursor()
-    create_sample(cursor.execute, DATABASE)
-    yield cursor
-    drop_sample(cursor.execute, DATABASE)
-    connection.close()
+    """The administrator of the throwaway server, with the sample data in place."""
+    client = connect_as_root(server_port())
+    create_sample(client, DATABASE)
+    yield client
+    drop_sample(client, DATABASE)
+    client.close()
 
 
 def make_engine(user=f"{DATABASE}_ro", password=PASSWORD, timeout_seconds=30):
-    return StarRocksEngine("127.0.0.1", server_port(), user, password, DATABASE, timeout_seconds)
+    return ClickHouseEngine("127.0.0.1", server_port(), user, password, timeout_seconds)
 
 
 @pytest.fixture

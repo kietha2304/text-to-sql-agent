@@ -5,17 +5,22 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    COUNT(DISTINCT orders_with_voucher) AS __orders_with_voucher
+    COUNT(DISTINCT __orders_with_voucher) AS __orders_with_voucher
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', order_date) AS metric_time__month,
-      is_confirmed AS voucher_use__is_confirmed,
-      is_cancelled AS voucher_use__is_cancelled,
-      order_id AS orders_with_voucher
-    FROM fct_voucher_uses AS voucher_uses_src_10000
-  ) AS subq_2
-  WHERE
-    voucher_use__is_confirmed AND NOT voucher_use__is_cancelled
+      orders_with_voucher AS __orders_with_voucher,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', order_date) AS metric_time__month,
+        is_confirmed AS voucher_use__is_confirmed,
+        is_cancelled AS voucher_use__is_cancelled,
+        order_id AS orders_with_voucher
+      FROM fct_voucher_uses AS voucher_uses_src_10000
+    ) AS subq_2
+    WHERE
+      voucher_use__is_confirmed AND NOT voucher_use__is_cancelled
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

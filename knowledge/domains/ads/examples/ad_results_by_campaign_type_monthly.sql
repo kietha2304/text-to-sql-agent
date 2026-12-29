@@ -14,6 +14,6 @@ SELECT
     round(sum(orders) / nullif(sum(clicks), 0), 4) AS conversion_rate,
     round(sum(spend_usd) / nullif(sum(clicks), 0), 4) AS cost_per_click_usd
 FROM fct_ad_daily
-WHERE stat_date >= (SELECT date_sub(date_trunc('month', max(order_date)), INTERVAL 6 MONTH) FROM fct_orders)
+WHERE stat_date >= (SELECT date_trunc('month', max(order_date)) - INTERVAL 6 MONTH FROM fct_orders)
 GROUP BY 1, 2
 ORDER BY 1 DESC, 4 DESC

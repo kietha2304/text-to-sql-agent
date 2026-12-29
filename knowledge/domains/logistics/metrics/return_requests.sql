@@ -8,8 +8,10 @@ FROM (
     SUM(__return_requests) AS __return_requests
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', request_date) AS metric_time__month,
-      CASE WHEN NOT return_id IS NULL THEN 1 ELSE 0 END AS __return_requests
+      dateTrunc('MONTH', request_date) AS metric_time__month,
+      CASE WHEN NOT (
+        return_id IS NULL
+      ) THEN 1 ELSE 0 END AS __return_requests
     FROM fct_returns AS returns_src_10000
   ) AS subq_3
   GROUP BY

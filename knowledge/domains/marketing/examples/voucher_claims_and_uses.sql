@@ -17,9 +17,8 @@ today AS (
 ),
 
 issued AS (
-    SELECT v.*, convert_tz(v.starts_at, 'UTC', m.timezone) AS local_start
-    FROM dim_vouchers AS v
-    INNER JOIN dim_markets AS m ON m.market_code = v.market_code
+    SELECT *, addHours(starts_at, CASE WHEN market_code IN ('MY', 'PH', 'SG') THEN 8 ELSE 7 END) AS local_start
+    FROM dim_vouchers
 )
 
 SELECT
@@ -36,6 +35,6 @@ SELECT
 FROM issued AS v
 CROSS JOIN today AS t
 LEFT JOIN cost AS c ON c.voucher_id = v.voucher_id
-WHERE v.local_start >= date_sub(t.this_month, INTERVAL 6 MONTH) AND v.local_start < t.this_month
+WHERE v.local_start >= t.this_month - INTERVAL 6 MONTH AND v.local_start < t.this_month
 GROUP BY 1, 2
 ORDER BY 1, 2

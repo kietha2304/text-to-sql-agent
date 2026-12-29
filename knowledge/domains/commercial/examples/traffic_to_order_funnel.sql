@@ -13,7 +13,7 @@ traffic AS (
         sum(d.add_to_carts) AS add_to_carts
     FROM fct_product_daily d
     CROSS JOIN newest n
-    WHERE d.activity_date >= date_sub(n.today, INTERVAL 30 DAY) AND d.activity_date < n.today
+    WHERE d.activity_date >= n.today - INTERVAL 30 DAY AND d.activity_date < n.today
     GROUP BY 1
 ),
 orders AS (
@@ -21,7 +21,7 @@ orders AS (
     FROM fct_orders o
     CROSS JOIN newest n
     WHERE o.is_confirmed AND NOT o.is_cancelled
-        AND o.order_date >= date_sub(n.today, INTERVAL 30 DAY) AND o.order_date < n.today
+        AND o.order_date >= n.today - INTERVAL 30 DAY AND o.order_date < n.today
     GROUP BY 1
 )
 SELECT

@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(lost_parcels) AS __lost_parcels
+    SUM(__lost_parcels) AS __lost_parcels
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', ship_date) AS metric_time__month,
-      shipment_status AS parcel__shipment_status,
-      CASE WHEN NOT shipment_id IS NULL THEN 1 ELSE 0 END AS lost_parcels
-    FROM fct_shipments AS parcels_src_10000
-  ) AS subq_2
-  WHERE
-    parcel__shipment_status = 'lost'
+      lost_parcels AS __lost_parcels,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', ship_date) AS metric_time__month,
+        shipment_status AS parcel__shipment_status,
+        CASE WHEN NOT (
+          shipment_id IS NULL
+        ) THEN 1 ELSE 0 END AS lost_parcels
+      FROM fct_shipments AS parcels_src_10000
+    ) AS subq_2
+    WHERE
+      parcel__shipment_status = 'lost'
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

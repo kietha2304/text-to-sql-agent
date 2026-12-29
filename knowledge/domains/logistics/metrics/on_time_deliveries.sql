@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(on_time_deliveries) AS __on_time_deliveries
+    SUM(__on_time_deliveries) AS __on_time_deliveries
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', ship_date) AS metric_time__month,
-      is_on_time AS parcel__is_on_time,
-      CASE WHEN NOT shipment_id IS NULL THEN 1 ELSE 0 END AS on_time_deliveries
-    FROM fct_shipments AS parcels_src_10000
-  ) AS subq_2
-  WHERE
-    parcel__is_on_time
+      on_time_deliveries AS __on_time_deliveries,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', ship_date) AS metric_time__month,
+        is_on_time AS parcel__is_on_time,
+        CASE WHEN NOT (
+          shipment_id IS NULL
+        ) THEN 1 ELSE 0 END AS on_time_deliveries
+      FROM fct_shipments AS parcels_src_10000
+    ) AS subq_2
+    WHERE
+      parcel__is_on_time
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

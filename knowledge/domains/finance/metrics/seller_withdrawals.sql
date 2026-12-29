@@ -4,8 +4,10 @@ SELECT
   SUM(__seller_withdrawals) AS seller_withdrawals
 FROM (
   SELECT
-    DATE_TRUNC('MONTH', request_date) AS metric_time__month,
-    CASE WHEN NOT withdrawal_id IS NULL THEN 1 ELSE 0 END AS __seller_withdrawals
+    dateTrunc('MONTH', request_date) AS metric_time__month,
+    CASE WHEN NOT (
+      withdrawal_id IS NULL
+    ) THEN 1 ELSE 0 END AS __seller_withdrawals
   FROM fct_withdrawals AS withdrawals_src_10000
 ) AS subq_3
 GROUP BY

@@ -17,7 +17,7 @@ shipped AS (
     SELECT s.fulfilment_centre_id, count(*) AS parcels_30d, count(DISTINCT s.shop_id) AS shipping_shops_30d
     FROM fct_shipments AS s
     INNER JOIN latest AS l ON l.market_code = s.market_code
-    WHERE s.fulfilment_centre_id IS NOT NULL AND s.ship_date > date_sub(l.today, INTERVAL 30 DAY)
+    WHERE s.fulfilment_centre_id IS NOT NULL AND s.ship_date > l.today - INTERVAL 30 DAY
     GROUP BY s.fulfilment_centre_id
 )
 

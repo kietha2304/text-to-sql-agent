@@ -5,17 +5,22 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(seller_discount) AS __seller_discount
+    SUM(__seller_discount) AS __seller_discount
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', order_date) AS metric_time__month,
-      is_confirmed AS order_line__is_confirmed,
-      is_cancelled AS order_line__is_cancelled,
-      seller_discount_amount * usd_rate AS seller_discount
-    FROM fct_order_items AS order_lines_src_10000
-  ) AS subq_2
-  WHERE
-    order_line__is_confirmed AND NOT order_line__is_cancelled
+      seller_discount AS __seller_discount,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', order_date) AS metric_time__month,
+        is_confirmed AS order_line__is_confirmed,
+        is_cancelled AS order_line__is_cancelled,
+        seller_discount_amount * usd_rate AS seller_discount
+      FROM fct_order_items AS order_lines_src_10000
+    ) AS subq_2
+    WHERE
+      order_line__is_confirmed AND NOT order_line__is_cancelled
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

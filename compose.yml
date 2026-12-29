@@ -15,8 +15,8 @@ services:
       # The same databases as in the two .env files, by their names on this network.
       CHAT_DATABASE_HOST: postgres-meta
       CHAT_DATABASE_PORT: "5432"
-      STARROCKS_HOST: starrocks
-      STARROCKS_PORT: "9030"
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_PORT: "8123"
     ports:
       # There is no login, so only this computer can open it.
       - "127.0.0.1:${CHAT_PORT:-8091}:8091"

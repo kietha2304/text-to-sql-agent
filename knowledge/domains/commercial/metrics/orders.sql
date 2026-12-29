@@ -5,17 +5,24 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(orders) AS __orders
+    SUM(__orders) AS __orders
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', order_date) AS metric_time__month,
-      is_confirmed AS order__is_confirmed,
-      is_cancelled AS order__is_cancelled,
-      CASE WHEN NOT order_id IS NULL THEN 1 ELSE 0 END AS orders
-    FROM fct_orders AS orders_src_10000
-  ) AS subq_2
-  WHERE
-    order__is_confirmed AND NOT order__is_cancelled
+      orders AS __orders,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', order_date) AS metric_time__month,
+        is_confirmed AS order__is_confirmed,
+        is_cancelled AS order__is_cancelled,
+        CASE WHEN NOT (
+          order_id IS NULL
+        ) THEN 1 ELSE 0 END AS orders
+      FROM fct_orders AS orders_src_10000
+    ) AS subq_2
+    WHERE
+      order__is_confirmed AND NOT order__is_cancelled
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

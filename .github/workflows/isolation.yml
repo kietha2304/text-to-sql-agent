@@ -11,21 +11,19 @@ jobs:
   isolation:
     runs-on: ubuntu-latest
     services:
-      starrocks:  # A throwaway server: the tests log in as root and try to do damage.
-        image: starrocks/allin1-ubuntu:4.1.8
-        ports: ["19030:9030"]
+      clickhouse:  # A throwaway server: the tests log in as its administrator and try to do damage.
+        image: clickhouse/clickhouse-server:26.12.11.7
+        ports: ["18123:8123"]
+        env:
+          CLICKHOUSE_SKIP_USER_SETUP: "1"  # an administrator without a password
+          CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
     env:
-      STARROCKS_TEST_PORT: "19030"
+      CLICKHOUSE_TEST_PORT: "18123"
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - name: Wait for StarRocks
-        run: |
-          for _ in $(seq 60); do
-            mysql -h 127.0.0.1 -P 19030 -u root -e "SHOW BACKENDS" 2>/dev/null | grep -q true && exit 0
-            sleep 3
-          done
-          echo "StarRocks did not start" && exit 1
+      - name: Wait for ClickHouse
+        run: curl --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:18123/ping
       # TODO: also run the agent-level cases once evals/isolation/ has some.
       - name: Test the SQL guard, read-only user and account isolation
         run: uv run --locked --project gateway python -m pytest gateway/tests

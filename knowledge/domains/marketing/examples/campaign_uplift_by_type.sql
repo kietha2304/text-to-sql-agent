@@ -36,7 +36,7 @@ compared AS (
     SELECT c.campaign_id, c.campaign_type, c.days, c.campaign_day_gmv_usd, avg(n.gmv_usd) AS normal_day_gmv_usd
     FROM campaigns AS c
     INNER JOIN normal_days AS n
-        ON n.market_code = c.market_code AND n.order_date >= date_sub(c.start_date, INTERVAL 14 DAY) AND n.order_date < c.start_date
+        ON n.market_code = c.market_code AND n.order_date >= c.start_date - INTERVAL 14 DAY AND n.order_date < c.start_date
     GROUP BY 1, 2, 3, 4
     HAVING count(*) >= 5
 )

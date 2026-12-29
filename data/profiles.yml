@@ -1,15 +1,15 @@
-# The connection to Kyuubi, the SQL endpoint of e2e-data-platform. It asks for no password.
-# create_view.sql says which account the views are written with.
+# The connection to ClickHouse, the query engine of e2e-data-platform, as the account that may write
+# the views. The password comes from data/.env. See Run it in README.md.
 internal_mcp:
-  target: lakehouse
+  target: clickhouse
   outputs:
-    lakehouse:
-      type: spark
-      method: thrift
-      host: "{{ env_var('KYUUBI_HOST', '127.0.0.1') }}"
-      port: "{{ env_var('KYUUBI_PORT', '10000') | int }}"
-      user: internal_mcp_writer
+    clickhouse:
+      type: clickhouse
+      driver: http
+      host: "{{ env_var('CLICKHOUSE_HOST', '127.0.0.1') }}"
+      port: "{{ env_var('CLICKHOUSE_PORT', '8123') | int }}"
+      user: "{{ env_var('CLICKHOUSE_USER', 'internal_mcp_writer') }}"
+      password: "{{ env_var('CLICKHOUSE_PASSWORD', '') }}"
       schema: internal_mcp
-      threads: 4
-      connect_retries: 3
-      connect_timeout: 30
+      threads: 2
+      check_exchange: false  # the check creates tables, which this account may not

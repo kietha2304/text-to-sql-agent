@@ -16,8 +16,8 @@ FROM fct_order_items AS i
 INNER JOIN fct_orders AS o ON o.order_id = i.order_id
 INNER JOIN dim_products AS p ON p.product_id = i.product_id
 CROSS JOIN latest AS l
-WHERE o.order_date >= date_sub(l.this_month, INTERVAL 4 MONTH)
-    AND o.order_date < date_sub(l.this_month, INTERVAL 1 MONTH)
+WHERE o.order_date >= l.this_month - INTERVAL 4 MONTH
+    AND o.order_date < l.this_month - INTERVAL 1 MONTH
     AND o.delivered_at IS NOT NULL
 GROUP BY 1
 ORDER BY return_rate DESC

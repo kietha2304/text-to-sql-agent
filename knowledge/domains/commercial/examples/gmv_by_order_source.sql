@@ -14,6 +14,6 @@ SELECT
 FROM fct_orders o
 CROSS JOIN newest n
 WHERE o.is_confirmed AND NOT o.is_cancelled
-    AND o.order_date >= date_sub(n.today, INTERVAL 30 DAY) AND o.order_date < n.today
+    AND o.order_date >= n.today - INTERVAL 30 DAY AND o.order_date < n.today
 GROUP BY 1
 ORDER BY 3 DESC

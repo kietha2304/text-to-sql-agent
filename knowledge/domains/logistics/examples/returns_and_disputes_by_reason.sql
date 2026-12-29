@@ -20,7 +20,7 @@ SELECT
     round(avg(CASE WHEN NOT r.is_disputed THEN r.hours_to_resolve END), 1) AS hours_to_resolve_undisputed
 FROM fct_returns AS r
 CROSS JOIN latest AS l
-WHERE r.request_date >= date_sub(l.this_month, INTERVAL 4 MONTH)
-    AND r.request_date < date_sub(l.this_month, INTERVAL 1 MONTH)
+WHERE r.request_date >= l.this_month - INTERVAL 4 MONTH
+    AND r.request_date < l.this_month - INTERVAL 1 MONTH
 GROUP BY 1
 ORDER BY requests DESC

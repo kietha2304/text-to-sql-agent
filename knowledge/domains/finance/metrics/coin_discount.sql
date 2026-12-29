@@ -5,17 +5,22 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(coin_discount) AS __coin_discount
+    SUM(__coin_discount) AS __coin_discount
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', order_date) AS metric_time__month,
-      is_confirmed AS order__is_confirmed,
-      is_cancelled AS order__is_cancelled,
-      coins_redeemed_amount * usd_rate AS coin_discount
-    FROM fct_orders AS orders_src_10000
-  ) AS subq_2
-  WHERE
-    order__is_confirmed AND NOT order__is_cancelled
+      coin_discount AS __coin_discount,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', order_date) AS metric_time__month,
+        is_confirmed AS order__is_confirmed,
+        is_cancelled AS order__is_cancelled,
+        coins_redeemed_amount * usd_rate AS coin_discount
+      FROM fct_orders AS orders_src_10000
+    ) AS subq_2
+    WHERE
+      order__is_confirmed AND NOT order__is_cancelled
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

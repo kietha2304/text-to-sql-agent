@@ -20,7 +20,7 @@ flowchart TD
     run == results ==> think
 
     run <-- "open_knowledge" --> files[(knowledge/)]
-    run <-- MCP --> gateway[Gateway] <--> data[(StarRocks)]
+    run <-- MCP --> gateway[Gateway] <--> data[(ClickHouse)]
     run -- "show_chart<br/>show_table" --> displays["Charts and tables,<br/>filled from the results"]
 
     think -- "no, or no<br/>rounds left" --> check{"<b>check_answer</b><br/>Is the draft<br/>correct?"}
@@ -189,7 +189,7 @@ flowchart LR
     end
     ui <-- "history" --> postgres[("Postgres<br/>analytics_agent")]
     agent <-- "prompts,<br/>decisions" --> openai["OpenAI"]
-    gateway <-- "SELECT" --> starrocks[("StarRocks")]
+    gateway <-- "SELECT" --> clickhouse[("ClickHouse")]
 ```
 
 - **How it got the answer.** A panel shows each step while the agent works: its reasoning, the files it read,
@@ -206,7 +206,7 @@ flowchart LR
 
 ## Run it
 
-Needs Docker, and e2e-data-platform running with StarRocks. Run everything from the repository root.
+Needs Docker, and e2e-data-platform running with ClickHouse. Run everything from the repository root.
 
 1. Set up the gateway with steps 1 to 3 in [gateway/README.md](../gateway/README.md#run-it). The agent
    starts the gateway itself.
@@ -275,13 +275,14 @@ OpenAI not to store them (`store=False`).
 
 ## Test it
 
-The tests need a throwaway StarRocks and a throwaway Postgres. Without them, those tests are skipped. Wait
-about 30 seconds after the first two commands.
+The tests need a throwaway ClickHouse and a throwaway Postgres. Without them, those tests are skipped. Wait
+about 10 seconds after the first two commands.
 
 ```bash
-docker run -d --rm --name agent-sample -p 127.0.0.1:19030:9030 starrocks/allin1-ubuntu:4.1.8
+docker run -d --rm --name agent-sample -p 127.0.0.1:18123:8123 -e CLICKHOUSE_SKIP_USER_SETUP=1 \
+  -e CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1 clickhouse/clickhouse-server:26.12.11.7
 docker run -d --rm --name chat-sample -p 127.0.0.1:55439:5432 -e POSTGRES_PASSWORD=test postgres:18
-STARROCKS_TEST_PORT=19030 CHAT_TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:55439/postgres \
+CLICKHOUSE_TEST_PORT=18123 CHAT_TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:55439/postgres \
   uv run --project agent python -m pytest agent/tests
 docker stop agent-sample chat-sample
 ```
@@ -290,7 +291,7 @@ The model's replies are scripted, so the tests cost nothing and need no key. The
 the answers are. That is the job of `evals/`. The sample data is not what `knowledge/` describes, so do not
 use it to try real questions.
 
-Do not run them at the same time as the gateway tests on one StarRocks: those fail when anything else changes the server.
+Do not run them at the same time as the gateway tests on one ClickHouse: those fail when anything else changes the server.
 
 ## Change it
 

@@ -13,11 +13,11 @@ FROM (
       COALESCE(__fee_revenue, 0) AS fee_revenue
     FROM (
       SELECT
-        DATE_TRUNC('MONTH', release_date) AS metric_time__month,
+        dateTrunc('MONTH', release_date) AS metric_time__month,
         SUM(platform_fee_amount_usd) AS __fee_revenue
       FROM fct_settlements AS settlements_src_10000
       GROUP BY
-        DATE_TRUNC('MONTH', release_date)
+        dateTrunc('MONTH', release_date)
     ) AS subq_4
   ) AS subq_5
   FULL OUTER JOIN (
@@ -26,11 +26,11 @@ FROM (
       COALESCE(__ad_revenue, 0) AS ad_revenue
     FROM (
       SELECT
-        DATE_TRUNC('MONTH', stat_date) AS metric_time__month,
+        dateTrunc('MONTH', stat_date) AS metric_time__month,
         SUM(spend_usd) AS __ad_revenue
       FROM fct_ad_daily AS ad_results_src_10000
       GROUP BY
-        DATE_TRUNC('MONTH', stat_date)
+        dateTrunc('MONTH', stat_date)
     ) AS subq_10
   ) AS subq_11
     ON subq_5.metric_time__month = subq_11.metric_time__month

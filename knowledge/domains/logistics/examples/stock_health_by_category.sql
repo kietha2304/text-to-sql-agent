@@ -26,7 +26,7 @@ sold AS (
     SELECT m.variant_id, -sum(m.quantity) AS units_sold_30d
     FROM fct_inventory_movements AS m
     CROSS JOIN latest AS l
-    WHERE m.movement_type = 'sale' AND m.movement_date > date_sub(l.today, INTERVAL 30 DAY)
+    WHERE m.movement_type = 'sale' AND m.movement_date > l.today - INTERVAL 30 DAY
     GROUP BY m.variant_id
 )
 

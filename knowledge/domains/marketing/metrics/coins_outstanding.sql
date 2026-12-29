@@ -13,16 +13,16 @@ FROM (
   FROM (
     SELECT
       subq_3.date_day AS metric_time__day,
-      DATE_TRUNC('MONTH', subq_3.date_day) AS metric_time__month,
+      dateTrunc('MONTH', subq_3.date_day) AS metric_time__month,
       SUM(coin_changes_src_10000.coins) AS coins_outstanding
     FROM dim_dates AS subq_3
     INNER JOIN fct_coin_transactions AS coin_changes_src_10000
       ON (
-        DATE_TRUNC('DAY', coin_changes_src_10000.transaction_date) <= subq_3.date_day
+        dateTrunc('DAY', coin_changes_src_10000.transaction_date) <= subq_3.date_day
       )
     GROUP BY
       subq_3.date_day,
-      DATE_TRUNC('MONTH', subq_3.date_day)
+      dateTrunc('MONTH', subq_3.date_day)
   ) AS subq_9
 ) AS subq_10
 GROUP BY

@@ -13,7 +13,7 @@
   {% endfor %}
 {% endif %}
 {% set undecided = [] %}
-{% for table, column in columns_in('gold', 'TABLES') if table ~ '.' ~ column not in decided and table ~ '.*' not in decided %}
+{% for table, column in columns_in_lakehouse('gold') if table ~ '.' ~ column not in decided and table ~ '.*' not in decided %}
   {% do undecided.append([table, column]) %}
 {% endfor %}
 {{ select_columns(undecided) }}

@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(failed_payments) AS __failed_payments
+    SUM(__failed_payments) AS __failed_payments
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', payment_date) AS metric_time__month,
-      payment_status AS payment__payment_status,
-      CASE WHEN NOT payment_id IS NULL THEN 1 ELSE 0 END AS failed_payments
-    FROM fct_payments AS payments_src_10000
-  ) AS subq_2
-  WHERE
-    payment__payment_status = 'failed'
+      failed_payments AS __failed_payments,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', payment_date) AS metric_time__month,
+        payment_status AS payment__payment_status,
+        CASE WHEN NOT (
+          payment_id IS NULL
+        ) THEN 1 ELSE 0 END AS failed_payments
+      FROM fct_payments AS payments_src_10000
+    ) AS subq_2
+    WHERE
+      payment__payment_status = 'failed'
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

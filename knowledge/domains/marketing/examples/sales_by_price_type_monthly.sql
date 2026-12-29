@@ -10,7 +10,7 @@ WITH sold AS (
         sum(seller_discount_amount * usd_rate) AS seller_discount_usd
     FROM fct_order_items
     WHERE is_confirmed AND NOT is_cancelled
-        AND order_date >= (SELECT date_sub(date_trunc('month', max(order_date)), INTERVAL 3 MONTH) FROM fct_orders)
+        AND order_date >= (SELECT date_trunc('month', max(order_date)) - INTERVAL 3 MONTH FROM fct_orders)
     GROUP BY 1, 2
 )
 

@@ -5,7 +5,7 @@
 -- reported_return is what the ad system shows. ad_share_of_gmv uses order lines, so that unpaid and cancelled orders are out on both sides.
 
 WITH period AS (
-    SELECT date_sub(max(order_date), INTERVAL 90 DAY) AS before_first_day FROM fct_orders
+    SELECT max(order_date) - INTERVAL 90 DAY AS before_first_day FROM fct_orders
 ),
 
 ads AS (

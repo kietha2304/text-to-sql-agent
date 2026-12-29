@@ -4,7 +4,7 @@ SELECT
   SUM(__carrier_cost) AS carrier_cost
 FROM (
   SELECT
-    DATE_TRUNC('MONTH', release_date) AS metric_time__month,
+    dateTrunc('MONTH', release_date) AS metric_time__month,
     actual_shipping_cost * usd_rate AS __carrier_cost
   FROM fct_settlements AS settlements_src_10000
 ) AS subq_3

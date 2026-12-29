@@ -8,8 +8,10 @@ FROM (
     SUM(__sign_ups) AS __sign_ups
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', member_since) AS metric_time__month,
-      CASE WHEN NOT user_id IS NULL THEN 1 ELSE 0 END AS __sign_ups
+      dateTrunc('MONTH', member_since) AS metric_time__month,
+      CASE WHEN NOT (
+        user_id IS NULL
+      ) THEN 1 ELSE 0 END AS __sign_ups
     FROM dim_users AS accounts_src_10000
   ) AS subq_3
   GROUP BY

@@ -5,17 +5,22 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(platform_voucher_discount) AS __platform_voucher_discount
+    SUM(__platform_voucher_discount) AS __platform_voucher_discount
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', order_date) AS metric_time__month,
-      is_confirmed AS order__is_confirmed,
-      is_cancelled AS order__is_cancelled,
-      platform_voucher_amount * usd_rate AS platform_voucher_discount
-    FROM fct_orders AS orders_src_10000
-  ) AS subq_2
-  WHERE
-    order__is_confirmed AND NOT order__is_cancelled
+      platform_voucher_discount AS __platform_voucher_discount,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', order_date) AS metric_time__month,
+        is_confirmed AS order__is_confirmed,
+        is_cancelled AS order__is_cancelled,
+        platform_voucher_amount * usd_rate AS platform_voucher_discount
+      FROM fct_orders AS orders_src_10000
+    ) AS subq_2
+    WHERE
+      order__is_confirmed AND NOT order__is_cancelled
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

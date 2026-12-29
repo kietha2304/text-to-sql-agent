@@ -1,13 +1,14 @@
-{# Replaces the adapter's own macro, to write through the Spark catalog internal_mcp_writer.
-   It opens the lakehouse with an account that can change the views in internal_mcp and nothing else. #}
-{% macro spark__create_view_as(relation, sql) -%}
-CREATE OR REPLACE VIEW internal_mcp_writer.{{ relation }} (
-{%- for column in model.columns.values() %}
-    `{{ column.name }}` COMMENT {{ sql_text(column.description) }}{{ "," if not loop.last }}
+{# Replaces the adapter's own macro, to describe the columns and to say whom the view runs as: the
+   account that writes it. The account that reads a view needs no access to the tables behind it. #}
+{% macro clickhouse__create_view_as(relation, sql) -%}
+CREATE OR REPLACE VIEW {{ relation.include(database=False) }} (
+{%- for column in run_query("DESCRIBE TABLE (" ~ sql ~ ")").rows %}
+    `{{ column["name"] }}` {{ column["type"] }} COMMENT {{ sql_text(model.columns[column["name"]].description) }}{{ "," if not loop.last }}
 {%- endfor %}
 )
-COMMENT {{ sql_text(model.description) }}
+DEFINER = CURRENT_USER SQL SECURITY DEFINER
 AS {{ sql }}
+COMMENT {{ sql_text(model.description) }}
 {%- endmacro %}
 
 {% macro sql_text(text) -%}

@@ -5,16 +5,21 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(affiliate_sales) AS __affiliate_sales
+    SUM(__affiliate_sales) AS __affiliate_sales
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', order_date) AS metric_time__month,
-      conversion_status AS affiliate_conversion__conversion_status,
-      line_amount_usd AS affiliate_sales
-    FROM fct_affiliate_conversions AS affiliate_conversions_src_10000
-  ) AS subq_2
-  WHERE
-    affiliate_conversion__conversion_status <> 'rejected'
+      affiliate_sales AS __affiliate_sales,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', order_date) AS metric_time__month,
+        conversion_status AS affiliate_conversion__conversion_status,
+        line_amount_usd AS affiliate_sales
+      FROM fct_affiliate_conversions AS affiliate_conversions_src_10000
+    ) AS subq_2
+    WHERE
+      affiliate_conversion__conversion_status <> 'rejected'
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

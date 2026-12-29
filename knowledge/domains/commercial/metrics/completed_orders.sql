@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(completed_orders) AS __completed_orders
+    SUM(__completed_orders) AS __completed_orders
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', order_date) AS metric_time__month,
-      is_completed AS order__is_completed,
-      CASE WHEN NOT order_id IS NULL THEN 1 ELSE 0 END AS completed_orders
-    FROM fct_orders AS orders_src_10000
-  ) AS subq_2
-  WHERE
-    order__is_completed
+      completed_orders AS __completed_orders,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', order_date) AS metric_time__month,
+        is_completed AS order__is_completed,
+        CASE WHEN NOT (
+          order_id IS NULL
+        ) THEN 1 ELSE 0 END AS completed_orders
+      FROM fct_orders AS orders_src_10000
+    ) AS subq_2
+    WHERE
+      order__is_completed
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

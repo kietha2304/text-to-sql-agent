@@ -5,16 +5,21 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(coins_earned) AS __coins_earned
+    SUM(__coins_earned) AS __coins_earned
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', transaction_date) AS metric_time__month,
-      transaction_type AS coin_change__transaction_type,
-      coins AS coins_earned
-    FROM fct_coin_transactions AS coin_changes_src_10000
-  ) AS subq_2
-  WHERE
-    coin_change__transaction_type IN ('earned_order', 'earned_check_in', 'earned_review')
+      coins_earned AS __coins_earned,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', transaction_date) AS metric_time__month,
+        transaction_type AS coin_change__transaction_type,
+        coins AS coins_earned
+      FROM fct_coin_transactions AS coin_changes_src_10000
+    ) AS subq_2
+    WHERE
+      coin_change__transaction_type IN ('earned_order', 'earned_check_in', 'earned_review')
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

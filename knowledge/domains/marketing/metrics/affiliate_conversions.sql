@@ -4,8 +4,10 @@ SELECT
   SUM(__affiliate_conversions) AS affiliate_conversions
 FROM (
   SELECT
-    DATE_TRUNC('MONTH', order_date) AS metric_time__month,
-    CASE WHEN NOT affiliate_conversion_id IS NULL THEN 1 ELSE 0 END AS __affiliate_conversions
+    dateTrunc('MONTH', order_date) AS metric_time__month,
+    CASE WHEN NOT (
+      affiliate_conversion_id IS NULL
+    ) THEN 1 ELSE 0 END AS __affiliate_conversions
   FROM fct_affiliate_conversions AS affiliate_conversions_src_10000
 ) AS subq_3
 GROUP BY

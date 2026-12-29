@@ -18,7 +18,7 @@ activity AS (
 by_month AS (
     SELECT
         b.first_order_month,
-        months_diff(a.activity_month, b.first_order_month) AS months_since,
+        dateDiff('month', b.first_order_month, a.activity_month) AS months_since,
         count(*) AS buyers
     FROM dim_buyers AS b
     INNER JOIN activity AS a ON a.user_id = b.user_id

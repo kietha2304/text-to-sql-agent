@@ -19,7 +19,7 @@ orders AS (
         sum(CASE WHEN o.is_cancelled AND o.cancelled_by = 'seller' THEN 1 ELSE 0 END) / count(*) AS non_fulfilment_rate
     FROM fct_orders AS o
     INNER JOIN bounds AS b ON b.market_code = o.market_code
-    WHERE o.is_confirmed AND o.order_date > date_sub(b.last_day, INTERVAL 90 DAY)
+    WHERE o.is_confirmed AND o.order_date > b.last_day - INTERVAL 90 DAY
     GROUP BY 1
 ),
 
@@ -27,7 +27,7 @@ chats AS (
     SELECT c.shop_id, avg(CASE WHEN c.is_answered_in_time THEN 1 ELSE 0 END) AS chat_response_rate
     FROM fct_chats AS c
     INNER JOIN bounds AS b ON b.market_code = c.market_code
-    WHERE c.chat_date > date_sub(b.last_day, INTERVAL 90 DAY)
+    WHERE c.chat_date > b.last_day - INTERVAL 90 DAY
     GROUP BY 1
 ),
 

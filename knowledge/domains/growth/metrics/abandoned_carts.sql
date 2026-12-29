@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(abandoned_carts) AS __abandoned_carts
+    SUM(__abandoned_carts) AS __abandoned_carts
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', cart_date) AS metric_time__month,
-      is_abandoned AS cart__is_abandoned,
-      CASE WHEN NOT cart_id IS NULL THEN 1 ELSE 0 END AS abandoned_carts
-    FROM fct_carts AS carts_src_10000
-  ) AS subq_2
-  WHERE
-    cart__is_abandoned
+      abandoned_carts AS __abandoned_carts,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', cart_date) AS metric_time__month,
+        is_abandoned AS cart__is_abandoned,
+        CASE WHEN NOT (
+          cart_id IS NULL
+        ) THEN 1 ELSE 0 END AS abandoned_carts
+      FROM fct_carts AS carts_src_10000
+    ) AS subq_2
+    WHERE
+      cart__is_abandoned
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

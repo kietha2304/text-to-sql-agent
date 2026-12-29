@@ -4,11 +4,11 @@ SELECT
   COALESCE(__ad_clicks, 0) AS ad_clicks
 FROM (
   SELECT
-    DATE_TRUNC('MONTH', stat_date) AS metric_time__month,
+    dateTrunc('MONTH', stat_date) AS metric_time__month,
     SUM(clicks) AS __ad_clicks
   FROM fct_ad_daily AS ad_results_src_10000
   GROUP BY
-    DATE_TRUNC('MONTH', stat_date)
+    dateTrunc('MONTH', stat_date)
 ) AS subq_4
 ORDER BY
   metric_time__month

@@ -5,17 +5,24 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(failed_cod_deliveries) AS __failed_cod_deliveries
+    SUM(__failed_cod_deliveries) AS __failed_cod_deliveries
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', ship_date) AS metric_time__month,
-      is_delivery_failed AS parcel__is_delivery_failed,
-      is_cod AS parcel__is_cod,
-      CASE WHEN NOT shipment_id IS NULL THEN 1 ELSE 0 END AS failed_cod_deliveries
-    FROM fct_shipments AS parcels_src_10000
-  ) AS subq_2
-  WHERE
-    parcel__is_cod AND parcel__is_delivery_failed
+      failed_cod_deliveries AS __failed_cod_deliveries,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', ship_date) AS metric_time__month,
+        is_delivery_failed AS parcel__is_delivery_failed,
+        is_cod AS parcel__is_cod,
+        CASE WHEN NOT (
+          shipment_id IS NULL
+        ) THEN 1 ELSE 0 END AS failed_cod_deliveries
+      FROM fct_shipments AS parcels_src_10000
+    ) AS subq_2
+    WHERE
+      parcel__is_cod AND parcel__is_delivery_failed
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

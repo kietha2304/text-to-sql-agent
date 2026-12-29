@@ -17,8 +17,8 @@ SELECT
 FROM fct_orders AS o
 LEFT JOIN fct_returns AS r ON r.order_id = o.order_id
 CROSS JOIN latest AS l
-WHERE o.order_date >= date_sub(l.this_month, INTERVAL 4 MONTH)
-    AND o.order_date < date_sub(l.this_month, INTERVAL 1 MONTH)
+WHERE o.order_date >= l.this_month - INTERVAL 4 MONTH
+    AND o.order_date < l.this_month - INTERVAL 1 MONTH
     AND o.delivered_at IS NOT NULL
 GROUP BY 1
 ORDER BY request_rate DESC

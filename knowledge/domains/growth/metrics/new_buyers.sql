@@ -8,8 +8,10 @@ FROM (
     SUM(__new_buyers) AS __new_buyers
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', first_order_date) AS metric_time__month,
-      CASE WHEN NOT user_id IS NULL THEN 1 ELSE 0 END AS __new_buyers
+      dateTrunc('MONTH', first_order_date) AS metric_time__month,
+      CASE WHEN NOT (
+        user_id IS NULL
+      ) THEN 1 ELSE 0 END AS __new_buyers
     FROM dim_buyers AS buyers_src_10000
   ) AS subq_3
   GROUP BY

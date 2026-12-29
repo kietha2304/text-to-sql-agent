@@ -5,20 +5,25 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(shop_voucher_cost) AS __shop_voucher_cost
+    SUM(__shop_voucher_cost) AS __shop_voucher_cost
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', order_date) AS metric_time__month,
-      funded_by AS voucher_use__funded_by,
-      is_confirmed AS voucher_use__is_confirmed,
-      is_cancelled AS voucher_use__is_cancelled,
-      discount_amount_usd AS shop_voucher_cost
-    FROM fct_voucher_uses AS voucher_uses_src_10000
-  ) AS subq_2
-  WHERE
-    voucher_use__is_confirmed
-    AND NOT voucher_use__is_cancelled
-    AND voucher_use__funded_by = 'shop'
+      shop_voucher_cost AS __shop_voucher_cost,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', order_date) AS metric_time__month,
+        funded_by AS voucher_use__funded_by,
+        is_confirmed AS voucher_use__is_confirmed,
+        is_cancelled AS voucher_use__is_cancelled,
+        discount_amount_usd AS shop_voucher_cost
+      FROM fct_voucher_uses AS voucher_uses_src_10000
+    ) AS subq_2
+    WHERE
+      voucher_use__is_confirmed
+      AND NOT voucher_use__is_cancelled
+      AND voucher_use__funded_by = 'shop'
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

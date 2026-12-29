@@ -17,7 +17,7 @@ methods AS (
         sum(CASE WHEN c.failed_payment_attempts > 0 AND c.is_paid THEN 1 ELSE 0 END) AS recovered
     FROM fct_checkouts AS c
     CROSS JOIN latest AS l
-    WHERE c.checkout_date >= date_sub(l.this_month, INTERVAL 1 MONTH) AND c.checkout_date < l.this_month
+    WHERE c.checkout_date >= l.this_month - INTERVAL 1 MONTH AND c.checkout_date < l.this_month
     GROUP BY 1
 )
 

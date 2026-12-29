@@ -5,16 +5,21 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(ad_credit_top_ups) AS __ad_credit_top_ups
+    SUM(__ad_credit_top_ups) AS __ad_credit_top_ups
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', transaction_date) AS metric_time__month,
-      transaction_type AS ad_credit_transaction__transaction_type,
-      amount_usd AS ad_credit_top_ups
-    FROM fct_ad_credit_transactions AS ad_credit_src_10000
-  ) AS subq_2
-  WHERE
-    ad_credit_transaction__transaction_type = 'top_up'
+      ad_credit_top_ups AS __ad_credit_top_ups,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', transaction_date) AS metric_time__month,
+        transaction_type AS ad_credit_transaction__transaction_type,
+        amount_usd AS ad_credit_top_ups
+      FROM fct_ad_credit_transactions AS ad_credit_src_10000
+    ) AS subq_2
+    WHERE
+      ad_credit_transaction__transaction_type = 'top_up'
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

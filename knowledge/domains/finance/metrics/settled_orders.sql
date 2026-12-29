@@ -4,8 +4,10 @@ SELECT
   SUM(__settled_orders) AS settled_orders
 FROM (
   SELECT
-    DATE_TRUNC('MONTH', release_date) AS metric_time__month,
-    CASE WHEN NOT settlement_id IS NULL THEN 1 ELSE 0 END AS __settled_orders
+    dateTrunc('MONTH', release_date) AS metric_time__month,
+    CASE WHEN NOT (
+      settlement_id IS NULL
+    ) THEN 1 ELSE 0 END AS __settled_orders
   FROM fct_settlements AS settlements_src_10000
 ) AS subq_3
 GROUP BY

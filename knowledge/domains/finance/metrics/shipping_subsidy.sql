@@ -8,7 +8,7 @@ FROM (
     SUM(__shipping_subsidy) AS __shipping_subsidy
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', release_date) AS metric_time__month,
+      dateTrunc('MONTH', release_date) AS metric_time__month,
       shipping_rebate_from_platform * usd_rate AS __shipping_subsidy
     FROM fct_settlements AS settlements_src_10000
   ) AS subq_3

@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(active_shops) AS __active_shops
+    SUM(__active_shops) AS __active_shops
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', joined_date) AS metric_time__month,
-      shop_status AS shop__shop_status,
-      CASE WHEN NOT shop_id IS NULL THEN 1 ELSE 0 END AS active_shops
-    FROM dim_shops AS shops_src_10000
-  ) AS subq_2
-  WHERE
-    shop__shop_status = 'active'
+      active_shops AS __active_shops,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', joined_date) AS metric_time__month,
+        shop_status AS shop__shop_status,
+        CASE WHEN NOT (
+          shop_id IS NULL
+        ) THEN 1 ELSE 0 END AS active_shops
+      FROM dim_shops AS shops_src_10000
+    ) AS subq_2
+    WHERE
+      shop__shop_status = 'active'
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

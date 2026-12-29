@@ -5,23 +5,30 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(units_refunded) AS __units_refunded
+    SUM(__units_refunded) AS __units_refunded
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', order_lines_src_10000.order_date) AS metric_time__month,
-      subq_4.is_delivered AS order__is_delivered,
-      order_lines_src_10000.returned_quantity AS units_refunded
-    FROM fct_order_items AS order_lines_src_10000
-    LEFT OUTER JOIN (
+      units_refunded AS __units_refunded,
+      metric_time__month
+    FROM (
       SELECT
-        order_id AS `order`,
-        NOT delivered_at IS NULL AS is_delivered
-      FROM fct_orders AS orders_src_10000
-    ) AS subq_4
-      ON order_lines_src_10000.order_id = subq_4.`order`
-  ) AS subq_6
-  WHERE
-    order__is_delivered
+        dateTrunc('MONTH', order_lines_src_10000.order_date) AS metric_time__month,
+        subq_4.is_delivered AS order__is_delivered,
+        order_lines_src_10000.returned_quantity AS units_refunded
+      FROM fct_order_items AS order_lines_src_10000
+      LEFT OUTER JOIN (
+        SELECT
+          order_id AS order,
+          NOT (
+            delivered_at IS NULL
+          ) AS is_delivered
+        FROM fct_orders AS orders_src_10000
+      ) AS subq_4
+        ON order_lines_src_10000.order_id = subq_4.order
+    ) AS subq_6
+    WHERE
+      order__is_delivered
+  ) AS subq_7
   GROUP BY
     metric_time__month
 ) AS subq_9

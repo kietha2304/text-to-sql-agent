@@ -4,8 +4,10 @@ SELECT
   SUM(__vouchers_claimed) AS vouchers_claimed
 FROM (
   SELECT
-    DATE_TRUNC('MONTH', claim_date) AS metric_time__month,
-    CASE WHEN NOT voucher_claim_id IS NULL THEN 1 ELSE 0 END AS __vouchers_claimed
+    dateTrunc('MONTH', claim_date) AS metric_time__month,
+    CASE WHEN NOT (
+      voucher_claim_id IS NULL
+    ) THEN 1 ELSE 0 END AS __vouchers_claimed
   FROM fct_voucher_claims AS voucher_claims_src_10000
 ) AS subq_3
 GROUP BY

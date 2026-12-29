@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(repeat_buyers) AS __repeat_buyers
+    SUM(__repeat_buyers) AS __repeat_buyers
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', first_order_date) AS metric_time__month,
-      is_repeat_buyer AS buyer__is_repeat_buyer,
-      CASE WHEN NOT user_id IS NULL THEN 1 ELSE 0 END AS repeat_buyers
-    FROM dim_buyers AS buyers_src_10000
-  ) AS subq_2
-  WHERE
-    buyer__is_repeat_buyer
+      repeat_buyers AS __repeat_buyers,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', first_order_date) AS metric_time__month,
+        is_repeat_buyer AS buyer__is_repeat_buyer,
+        CASE WHEN NOT (
+          user_id IS NULL
+        ) THEN 1 ELSE 0 END AS repeat_buyers
+      FROM dim_buyers AS buyers_src_10000
+    ) AS subq_2
+    WHERE
+      buyer__is_repeat_buyer
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

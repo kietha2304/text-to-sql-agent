@@ -8,8 +8,10 @@ FROM (
     SUM(__checkouts) AS __checkouts
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', checkout_date) AS metric_time__month,
-      CASE WHEN NOT checkout_id IS NULL THEN 1 ELSE 0 END AS __checkouts
+      dateTrunc('MONTH', checkout_date) AS metric_time__month,
+      CASE WHEN NOT (
+        checkout_id IS NULL
+      ) THEN 1 ELSE 0 END AS __checkouts
     FROM fct_checkouts AS checkouts_src_10000
   ) AS subq_3
   GROUP BY

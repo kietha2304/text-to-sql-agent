@@ -10,7 +10,7 @@ WITH months AS (
 sales AS (
     SELECT
         c.level1_category_name,
-        i.order_date >= date_sub(m.this_month, INTERVAL 1 MONTH) AS is_last_month,
+        i.order_date >= m.this_month - INTERVAL 1 MONTH AS is_last_month,
         i.order_id,
         i.quantity,
         i.line_amount_usd
@@ -18,7 +18,7 @@ sales AS (
     CROSS JOIN months m
     LEFT JOIN dim_categories c ON c.category_id = i.category_id
     WHERE i.is_confirmed AND NOT i.is_cancelled
-        AND i.order_date >= date_sub(m.this_month, INTERVAL 2 MONTH) AND i.order_date < m.this_month
+        AND i.order_date >= m.this_month - INTERVAL 2 MONTH AND i.order_date < m.this_month
 )
 SELECT
     level1_category_name,

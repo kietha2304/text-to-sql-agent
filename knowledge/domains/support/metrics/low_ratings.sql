@@ -5,17 +5,24 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(low_ratings) AS __low_ratings
+    SUM(__low_ratings) AS __low_ratings
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', review_date) AS metric_time__month,
-      rating AS review__rating,
-      is_published AS review__is_published,
-      CASE WHEN NOT review_id IS NULL THEN 1 ELSE 0 END AS low_ratings
-    FROM fct_product_reviews AS reviews_src_10000
-  ) AS subq_2
-  WHERE
-    review__is_published AND review__rating <= 2
+      low_ratings AS __low_ratings,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', review_date) AS metric_time__month,
+        rating AS review__rating,
+        is_published AS review__is_published,
+        CASE WHEN NOT (
+          review_id IS NULL
+        ) THEN 1 ELSE 0 END AS low_ratings
+      FROM fct_product_reviews AS reviews_src_10000
+    ) AS subq_2
+    WHERE
+      review__is_published AND review__rating <= 2
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

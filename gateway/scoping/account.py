@@ -4,14 +4,11 @@ from sqlglot import exp
 
 from gateway.catalog import Catalog
 from gateway.config import Account
-from gateway.engines.base import Engine
 from gateway.errors import GatewayError
 from gateway.guard.sql_guard import physical_tables
 
 
-def scope_tables(
-    query: exp.Query, catalog: Catalog, engine: Engine, account: Account | None
-) -> None:
+def scope_tables(query: exp.Query, catalog: Catalog, account: Account | None) -> None:
     """Swap each table for a subquery that returns only the rows this user may see.
 
     `FROM fct_subscriptions` becomes
@@ -29,8 +26,7 @@ def scope_tables(
         rows = exp.select("*").from_(
             exp.Table(
                 this=exp.to_identifier(model.physical_name, quoted=True),
-                db=exp.to_identifier(engine.schema or model.schema, quoted=True),
-                catalog=exp.to_identifier(engine.catalog, quoted=True) if engine.catalog else None,
+                db=exp.to_identifier(model.schema, quoted=True),
             )
         )
         if account and model.has_account_data:

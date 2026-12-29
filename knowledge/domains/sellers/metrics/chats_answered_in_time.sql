@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(chats_answered_in_time) AS __chats_answered_in_time
+    SUM(__chats_answered_in_time) AS __chats_answered_in_time
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', chat_date) AS metric_time__month,
-      is_answered_in_time AS chat__is_answered_in_time,
-      CASE WHEN NOT conversation_id IS NULL THEN 1 ELSE 0 END AS chats_answered_in_time
-    FROM fct_chats AS chats_src_10000
-  ) AS subq_2
-  WHERE
-    chat__is_answered_in_time
+      chats_answered_in_time AS __chats_answered_in_time,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', chat_date) AS metric_time__month,
+        is_answered_in_time AS chat__is_answered_in_time,
+        CASE WHEN NOT (
+          conversation_id IS NULL
+        ) THEN 1 ELSE 0 END AS chats_answered_in_time
+      FROM fct_chats AS chats_src_10000
+    ) AS subq_2
+    WHERE
+      chat__is_answered_in_time
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

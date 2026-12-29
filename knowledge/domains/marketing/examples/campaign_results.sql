@@ -6,7 +6,7 @@
 WITH campaigns AS (
     SELECT campaign_id, market_code, campaign_name, campaign_type, start_date, starts_at, ends_at
     FROM dim_platform_campaigns
-    WHERE start_date >= (SELECT date_sub(max(order_date), INTERVAL 90 DAY) FROM fct_orders)
+    WHERE start_date >= (SELECT max(order_date) - INTERVAL 90 DAY FROM fct_orders)
         AND end_date <= (SELECT max(order_date) FROM fct_orders)
 ),
 
@@ -18,7 +18,7 @@ campaign_lines AS (
         sum(seller_discount_amount * usd_rate) AS seller_discount_usd
     FROM fct_order_items
     WHERE campaign_id IS NOT NULL AND is_confirmed AND NOT is_cancelled
-        AND order_date >= (SELECT date_sub(max(order_date), INTERVAL 90 DAY) FROM fct_orders)
+        AND order_date >= (SELECT max(order_date) - INTERVAL 90 DAY FROM fct_orders)
     GROUP BY 1
 ),
 
@@ -28,7 +28,7 @@ market_sales AS (
     INNER JOIN fct_orders AS o
         ON o.market_code = c.market_code AND o.ordered_at >= c.starts_at AND o.ordered_at < c.ends_at
     WHERE o.is_confirmed AND NOT o.is_cancelled
-        AND o.order_date >= (SELECT date_sub(max(order_date), INTERVAL 90 DAY) FROM fct_orders)
+        AND o.order_date >= (SELECT max(order_date) - INTERVAL 90 DAY FROM fct_orders)
     GROUP BY 1
 )
 

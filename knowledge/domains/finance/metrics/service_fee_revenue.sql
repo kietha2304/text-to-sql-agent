@@ -4,11 +4,11 @@ SELECT
   COALESCE(__service_fee_revenue, 0) AS service_fee_revenue
 FROM (
   SELECT
-    DATE_TRUNC('MONTH', release_date) AS metric_time__month,
+    dateTrunc('MONTH', release_date) AS metric_time__month,
     SUM(service_fee_usd) AS __service_fee_revenue
   FROM fct_settlements AS settlements_src_10000
   GROUP BY
-    DATE_TRUNC('MONTH', release_date)
+    dateTrunc('MONTH', release_date)
 ) AS subq_4
 ORDER BY
   metric_time__month

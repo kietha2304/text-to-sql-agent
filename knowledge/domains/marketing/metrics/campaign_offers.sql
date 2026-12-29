@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(campaign_offers) AS __campaign_offers
+    SUM(__campaign_offers) AS __campaign_offers
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', enrolment_date) AS metric_time__month,
-      is_approved AS campaign_enrolment__is_approved,
-      CASE WHEN NOT campaign_product_id IS NULL THEN 1 ELSE 0 END AS campaign_offers
-    FROM fct_campaign_enrolments AS campaign_enrolments_src_10000
-  ) AS subq_2
-  WHERE
-    campaign_enrolment__is_approved
+      campaign_offers AS __campaign_offers,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', enrolment_date) AS metric_time__month,
+        is_approved AS campaign_enrolment__is_approved,
+        CASE WHEN NOT (
+          campaign_product_id IS NULL
+        ) THEN 1 ELSE 0 END AS campaign_offers
+      FROM fct_campaign_enrolments AS campaign_enrolments_src_10000
+    ) AS subq_2
+    WHERE
+      campaign_enrolment__is_approved
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

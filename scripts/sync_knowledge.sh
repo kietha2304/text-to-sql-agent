@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Bring everything in line with data/: the views, the metrics and the knowledge about them.
-# Run it after changing anything in data/. It needs gateway/.env, and Kyuubi and StarRocks running.
+# Run it after changing anything in data/. It needs data/.env, gateway/.env and ClickHouse running.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 echo "1/4 Building and testing the views"
-uv run --project data dbt build --project-dir data --profiles-dir data --quiet
+uv run --project data --env-file data/.env dbt build --project-dir data --profiles-dir data --quiet
 
 echo "2/4 Writing the metrics and columns in each domain of knowledge/"
 uv run --project gateway python scripts/build_table_cards.py

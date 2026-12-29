@@ -66,7 +66,7 @@ class Settings:
     @classmethod
     def from_env(cls) -> "Settings":
         return cls(
-            engine=os.environ.get("GATEWAY_ENGINE") or "starrocks",
+            engine=os.environ.get("GATEWAY_ENGINE") or "clickhouse",
             account=account_from_env(),
             tables=[t.strip() for t in os.environ.get("GATEWAY_TABLES", "").split(",") if t.strip()],
             manifest=Path(

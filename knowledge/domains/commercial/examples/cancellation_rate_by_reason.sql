@@ -4,12 +4,12 @@
 -- Uses the last full month but one, because orders of the newest weeks can still be cancelled.
 
 WITH month_used AS (
-    SELECT date_sub(date_trunc('month', max(order_date)), INTERVAL 2 MONTH) AS month_start FROM fct_orders
+    SELECT date_trunc('month', max(order_date)) - INTERVAL 2 MONTH AS month_start FROM fct_orders
 ),
 orders AS (
     SELECT o.is_cancelled, o.cancelled_by, o.cancel_reason, o.items_amount_usd, count(*) OVER () AS confirmed_orders
     FROM fct_orders o
-    JOIN month_used m ON o.order_date >= m.month_start AND o.order_date < date_add(m.month_start, INTERVAL 1 MONTH)
+    JOIN month_used m ON o.order_date >= m.month_start AND o.order_date < m.month_start + INTERVAL 1 MONTH
     WHERE o.is_confirmed
 )
 SELECT

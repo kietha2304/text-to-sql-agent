@@ -7,14 +7,14 @@
 SELECT
     u.signup_source,
     count(*) AS sign_ups,
-    round(sum(CASE WHEN datediff(b.first_order_date, u.member_since) <= 7 THEN 1 ELSE 0 END) / count(*), 4) AS conversion_rate_7d,
-    round(sum(CASE WHEN datediff(b.first_order_date, u.member_since) <= 30 THEN 1 ELSE 0 END) / count(*), 4) AS conversion_rate_30d
+    round(sum(CASE WHEN dateDiff('day', u.member_since, b.first_order_date) <= 7 THEN 1 ELSE 0 END) / count(*), 4) AS conversion_rate_7d,
+    round(sum(CASE WHEN dateDiff('day', u.member_since, b.first_order_date) <= 30 THEN 1 ELSE 0 END) / count(*), 4) AS conversion_rate_30d
 FROM dim_users AS u
 CROSS JOIN (
     SELECT min(first_order_date) AS first_day, max(last_order_date) AS last_day FROM dim_buyers
 ) AS x
 LEFT JOIN dim_buyers AS b ON b.user_id = u.user_id
 WHERE u.member_since >= x.first_day
-    AND u.member_since < date_sub(x.last_day, INTERVAL 30 DAY)
+    AND u.member_since < x.last_day - INTERVAL 30 DAY
 GROUP BY 1
 ORDER BY conversion_rate_30d DESC

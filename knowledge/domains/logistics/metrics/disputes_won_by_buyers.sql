@@ -5,17 +5,24 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(disputes_won_by_buyers) AS __disputes_won_by_buyers
+    SUM(__disputes_won_by_buyers) AS __disputes_won_by_buyers
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', request_date) AS metric_time__month,
-      return_status AS return_request__return_status,
-      is_disputed AS return_request__is_disputed,
-      CASE WHEN NOT return_id IS NULL THEN 1 ELSE 0 END AS disputes_won_by_buyers
-    FROM fct_returns AS returns_src_10000
-  ) AS subq_2
-  WHERE
-    return_request__is_disputed AND return_request__return_status = 'refunded'
+      disputes_won_by_buyers AS __disputes_won_by_buyers,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', request_date) AS metric_time__month,
+        return_status AS return_request__return_status,
+        is_disputed AS return_request__is_disputed,
+        CASE WHEN NOT (
+          return_id IS NULL
+        ) THEN 1 ELSE 0 END AS disputes_won_by_buyers
+      FROM fct_returns AS returns_src_10000
+    ) AS subq_2
+    WHERE
+      return_request__is_disputed AND return_request__return_status = 'refunded'
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

@@ -11,7 +11,7 @@ WITH recent AS (
         sum(CASE WHEN conversion_status IN ('approved', 'paid') THEN commission_amount_usd ELSE 0 END) AS commission_usd,
         sum(CASE WHEN conversion_status = 'rejected' THEN 1 ELSE 0 END) / count(*) AS rejection_rate
     FROM fct_affiliate_conversions
-    WHERE order_date > (SELECT date_sub(max(order_date), INTERVAL 90 DAY) FROM fct_orders)
+    WHERE order_date > (SELECT max(order_date) - INTERVAL 90 DAY FROM fct_orders)
     GROUP BY 1
 ),
 

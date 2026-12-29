@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(resolved_tickets) AS __resolved_tickets
+    SUM(__resolved_tickets) AS __resolved_tickets
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', open_date) AS metric_time__month,
-      is_resolved AS ticket__is_resolved,
-      CASE WHEN NOT ticket_id IS NULL THEN 1 ELSE 0 END AS resolved_tickets
-    FROM fct_support_tickets AS support_tickets_src_10000
-  ) AS subq_2
-  WHERE
-    ticket__is_resolved
+      resolved_tickets AS __resolved_tickets,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', open_date) AS metric_time__month,
+        is_resolved AS ticket__is_resolved,
+        CASE WHEN NOT (
+          ticket_id IS NULL
+        ) THEN 1 ELSE 0 END AS resolved_tickets
+      FROM fct_support_tickets AS support_tickets_src_10000
+    ) AS subq_2
+    WHERE
+      ticket__is_resolved
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

@@ -14,7 +14,7 @@ sales AS (
         sum(d.unique_visitors) AS daily_visitors
     FROM fct_product_daily d
     CROSS JOIN newest n
-    WHERE d.activity_date >= date_sub(n.today, INTERVAL 30 DAY) AND d.activity_date < n.today
+    WHERE d.activity_date >= n.today - INTERVAL 30 DAY AND d.activity_date < n.today
     GROUP BY 1
     ORDER BY 2 DESC
     LIMIT 20

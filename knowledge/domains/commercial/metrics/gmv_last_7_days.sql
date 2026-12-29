@@ -14,25 +14,31 @@ FROM (
     SELECT
       metric_time__day,
       metric_time__month,
-      SUM(goods_value_usd) AS gmv_last_7_days
+      SUM(__goods_value_usd) AS gmv_last_7_days
     FROM (
       SELECT
-        subq_3.date_day AS metric_time__day,
-        DATE_TRUNC('MONTH', subq_3.date_day) AS metric_time__month,
-        orders_src_10000.is_confirmed AS order__is_confirmed,
-        orders_src_10000.is_cancelled AS order__is_cancelled,
-        orders_src_10000.items_amount_usd AS goods_value_usd
-      FROM dim_dates AS subq_3
-      INNER JOIN fct_orders AS orders_src_10000
-        ON (
-          DATE_TRUNC('DAY', orders_src_10000.order_date) <= subq_3.date_day
-        )
-        AND (
-          DATE_TRUNC('DAY', orders_src_10000.order_date) > DATE_SUB(subq_3.date_day, INTERVAL '7' DAY)
-        )
-    ) AS subq_5
-    WHERE
-      order__is_confirmed AND NOT order__is_cancelled
+        goods_value_usd AS __goods_value_usd,
+        metric_time__day,
+        metric_time__month
+      FROM (
+        SELECT
+          subq_3.date_day AS metric_time__day,
+          dateTrunc('MONTH', subq_3.date_day) AS metric_time__month,
+          orders_src_10000.is_confirmed AS order__is_confirmed,
+          orders_src_10000.is_cancelled AS order__is_cancelled,
+          orders_src_10000.items_amount_usd AS goods_value_usd
+        FROM dim_dates AS subq_3
+        INNER JOIN fct_orders AS orders_src_10000
+          ON (
+            dateTrunc('DAY', orders_src_10000.order_date) <= subq_3.date_day
+          )
+          AND (
+            dateTrunc('DAY', orders_src_10000.order_date) > addDays(subq_3.date_day, -7)
+          )
+      ) AS subq_5
+      WHERE
+        order__is_confirmed AND NOT order__is_cancelled
+    ) AS subq_6
     GROUP BY
       metric_time__day,
       metric_time__month

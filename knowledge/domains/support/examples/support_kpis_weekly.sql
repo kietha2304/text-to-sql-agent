@@ -13,6 +13,6 @@ SELECT
     round(count(satisfaction_score) / count(*), 4) AS share_rated
 FROM fct_support_tickets
 WHERE open_date < date_trunc('week', (SELECT max(open_date) FROM fct_support_tickets))
-    AND open_date >= date_sub(date_trunc('week', (SELECT max(open_date) FROM fct_support_tickets)), INTERVAL 12 WEEK)
+    AND open_date >= date_trunc('week', (SELECT max(open_date) FROM fct_support_tickets)) - INTERVAL 12 WEEK
 GROUP BY 1
 ORDER BY 1 DESC

@@ -2,8 +2,8 @@
 
 What the numbers mean. This dbt project holds two things:
 
-- **`internal_mcp`**: views over the `gold` tables of `e2e-data-platform`, in the same lakehouse. It is all the agent
-  can read. Personal data is left out, and every column has a description. A view holds no data of its own.
+- **`internal_mcp`**: views in ClickHouse, over the `gold` tables of `e2e-data-platform`. It is all the agent can read.
+  Personal data is left out, and every column has a description. A view holds no data: that stays in the lakehouse.
 - **`internal_metric`**: the definitions of the metrics. They are not tables. The gateway reads them and has
   MetricFlow write the SQL for each question.
 
@@ -13,30 +13,35 @@ data/
 ├── models/internal_metric/    one .yml file per domain in knowledge/
 ├── macros/                    how a view is created, and removed views dropped
 ├── tests/                     no personal data, and no gold column forgotten
-└── profiles.yml               the connection to Kyuubi
+└── profiles.yml               the connection to ClickHouse
 ```
 
-dbt writes the views, and StarRocks only reads them. Each side has its own account:
+dbt writes the views and the gateway reads them. Each has its own ClickHouse user:
 
 ```text
-dbt ── internal_mcp_writer ──► Kyuubi (Spark) ──► lakehouse.internal_mcp
-                                                         ▲
-agent ──► gateway ── internal_mcp_reader ──► StarRocks ──┘
+dbt ─────────────── internal_mcp_writer ──┐
+                                          ▼
+agent ──► gateway ── internal_mcp_reader ──► ClickHouse: internal_mcp ──► lakehouse: gold
 ```
 
-| Account | Where | Used by | Can |
-| --- | --- | --- | --- |
-| `internal_mcp_writer` | Polaris, the lakehouse's catalog | dbt | Add, replace and drop views in `internal_mcp` |
-| `internal_mcp_reader` | StarRocks | The gateway | Read `internal_mcp`, and nothing else |
+| User | Used by | Can |
+| --- | --- | --- |
+| `internal_mcp_writer` | dbt | Add, replace and drop views in `internal_mcp`, and read `gold`, `marts` and `serving` |
+| `internal_mcp_reader` | The gateway | Read `internal_mcp`, and nothing else |
 
-Do not build the views through StarRocks. That needs a StarRocks catalog with write access, and StarRocks 4.1.8 then lets
-any of its users drop or rewrite the views.
+A view reads `gold` with the rights of the writer, who made it. So the reader gets the rows of a view, and never the
+table behind it. Neither user can change the lakehouse: ClickHouse itself has read-only access to it.
 
 ## Run it
 
-1. In `e2e-data-platform`, run `make up`. It creates `internal_mcp` and both accounts, and starts Kyuubi and StarRocks.
-   To start only Kyuubi, run `docker compose --profile spark up -d --wait kyuubi` there. Only dbt needs it, not the agent.
-2. After every change here, run this from the repository root. It takes one to two minutes.
+1. In `e2e-data-platform`, run `make up-dashboard`. It starts ClickHouse and creates `internal_mcp` and both users.
+2. Create `data/.env` with the writer's password. `make passwords` there shows it. Git ignores this file.
+
+   ```bash
+   CLICKHOUSE_PASSWORD=
+   ```
+
+3. After every change here, run this from the repository root. It takes about two minutes.
 
    ```bash
    scripts/sync_knowledge.sh
@@ -44,14 +49,12 @@ any of its users drop or rewrite the views.
 
    Then restart the gateway, which reads the definitions when it starts.
 
-dbt connects to Kyuubi at `127.0.0.1:10000`. Set `KYUUBI_HOST` and `KYUUBI_PORT` if it is somewhere else. Kyuubi asks for
-no password, and it holds the writer's credentials itself. So anyone who can reach Kyuubi can change the lakehouse: keep
-it off the network.
+dbt connects to ClickHouse at `127.0.0.1:8123` as `internal_mcp_writer`. Set `CLICKHOUSE_HOST`, `CLICKHOUSE_PORT` or
+`CLICKHOUSE_USER` in `data/.env` if yours differ.
 
 ## Look at the views in a SQL client
 
-Connect to StarRocks at `localhost:9030` with the database `lakehouse.internal_mcp`, as `insights_internal`. The views are
-listed next to `gold` and `marts`. If they are missing, refresh the connection.
+Connect to ClickHouse at `localhost:8123` with the database `internal_mcp`, as `insights_internal`.
 
 ## Change a view
 

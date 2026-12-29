@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(failed_withdrawals) AS __failed_withdrawals
+    SUM(__failed_withdrawals) AS __failed_withdrawals
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', request_date) AS metric_time__month,
-      withdrawal_status AS withdrawal__withdrawal_status,
-      CASE WHEN NOT withdrawal_id IS NULL THEN 1 ELSE 0 END AS failed_withdrawals
-    FROM fct_withdrawals AS withdrawals_src_10000
-  ) AS subq_2
-  WHERE
-    withdrawal__withdrawal_status = 'failed'
+      failed_withdrawals AS __failed_withdrawals,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', request_date) AS metric_time__month,
+        withdrawal_status AS withdrawal__withdrawal_status,
+        CASE WHEN NOT (
+          withdrawal_id IS NULL
+        ) THEN 1 ELSE 0 END AS failed_withdrawals
+      FROM fct_withdrawals AS withdrawals_src_10000
+    ) AS subq_2
+    WHERE
+      withdrawal__withdrawal_status = 'failed'
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

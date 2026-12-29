@@ -5,18 +5,25 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(seller_cancelled_orders) AS __seller_cancelled_orders
+    SUM(__seller_cancelled_orders) AS __seller_cancelled_orders
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', order_date) AS metric_time__month,
-      is_confirmed AS order__is_confirmed,
-      is_cancelled AS order__is_cancelled,
-      cancelled_by AS order__cancelled_by,
-      CASE WHEN NOT order_id IS NULL THEN 1 ELSE 0 END AS seller_cancelled_orders
-    FROM fct_orders AS orders_src_10000
-  ) AS subq_2
-  WHERE
-    order__is_confirmed AND order__is_cancelled AND order__cancelled_by = 'seller'
+      seller_cancelled_orders AS __seller_cancelled_orders,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', order_date) AS metric_time__month,
+        is_confirmed AS order__is_confirmed,
+        is_cancelled AS order__is_cancelled,
+        cancelled_by AS order__cancelled_by,
+        CASE WHEN NOT (
+          order_id IS NULL
+        ) THEN 1 ELSE 0 END AS seller_cancelled_orders
+      FROM fct_orders AS orders_src_10000
+    ) AS subq_2
+    WHERE
+      order__is_confirmed AND order__is_cancelled AND order__cancelled_by = 'seller'
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

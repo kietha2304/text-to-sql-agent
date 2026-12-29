@@ -8,8 +8,10 @@ FROM (
     SUM(__rated_tickets) AS __rated_tickets
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', open_date) AS metric_time__month,
-      CASE WHEN NOT satisfaction_score IS NULL THEN 1 ELSE 0 END AS __rated_tickets
+      dateTrunc('MONTH', open_date) AS metric_time__month,
+      CASE WHEN NOT (
+        satisfaction_score IS NULL
+      ) THEN 1 ELSE 0 END AS __rated_tickets
     FROM fct_support_tickets AS support_tickets_src_10000
   ) AS subq_3
   GROUP BY

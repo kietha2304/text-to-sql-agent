@@ -45,7 +45,8 @@ class Gateway:
         dialect = self.engine.dialect
         query = parse_select(sql, dialect)  # 1. SELECT only
         shown_sql = query.sql(dialect, comments=False)
-        scope_tables(query, self.catalog, self.engine, self.account)  # 2. approved tables and rows
+        self.engine.adapt(query)
+        scope_tables(query, self.catalog, self.account)  # 2. approved tables and rows
         limit_rows(query, self.max_rows + 1)  # 3. row limit, plus one to detect more
 
         # 4. Run SQL rebuilt from the checked tree, never the text we were sent.
@@ -69,6 +70,9 @@ def limit_rows(query: exp.Query, maximum: int) -> None:
         value = limit.expression if isinstance(limit, exp.Limit) else None
         if not isinstance(value, exp.Literal) or not value.this.isdigit():
             raise GatewayError("LIMIT must be a plain whole number.")
+        extras = [key for key, part in limit.args.items() if part and key not in ("expression", "offset")]
+        if extras:
+            raise GatewayError("LIMIT takes only a number here. Put LIMIT BY in a subquery.")
         maximum = min(maximum, int(value.this))
         offset = limit.args.get("offset")
         if offset is not None:

@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(rejected_affiliate_conversions) AS __rejected_affiliate_conversions
+    SUM(__rejected_affiliate_conversions) AS __rejected_affiliate_conversions
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', order_date) AS metric_time__month,
-      conversion_status AS affiliate_conversion__conversion_status,
-      CASE WHEN NOT affiliate_conversion_id IS NULL THEN 1 ELSE 0 END AS rejected_affiliate_conversions
-    FROM fct_affiliate_conversions AS affiliate_conversions_src_10000
-  ) AS subq_2
-  WHERE
-    affiliate_conversion__conversion_status = 'rejected'
+      rejected_affiliate_conversions AS __rejected_affiliate_conversions,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', order_date) AS metric_time__month,
+        conversion_status AS affiliate_conversion__conversion_status,
+        CASE WHEN NOT (
+          affiliate_conversion_id IS NULL
+        ) THEN 1 ELSE 0 END AS rejected_affiliate_conversions
+      FROM fct_affiliate_conversions AS affiliate_conversions_src_10000
+    ) AS subq_2
+    WHERE
+      affiliate_conversion__conversion_status = 'rejected'
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

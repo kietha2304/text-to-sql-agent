@@ -4,7 +4,7 @@
 -- Order lines are added up per click before the join, so that a click is never counted twice.
 
 WITH period AS (
-    SELECT date_trunc('month', max(order_date)) AS this_month, date_sub(date_trunc('month', max(order_date)), INTERVAL 1 MONTH) AS last_month
+    SELECT date_trunc('month', max(order_date)) AS this_month, date_trunc('month', max(order_date)) - INTERVAL 1 MONTH AS last_month
     FROM fct_orders
 ),
 
@@ -13,7 +13,7 @@ sold AS (
     FROM fct_order_items AS i
     CROSS JOIN period AS p
     WHERE i.is_ad_attributed AND i.is_confirmed AND NOT i.is_cancelled
-        AND i.order_date >= p.last_month AND i.order_date < date_add(p.this_month, INTERVAL 8 DAY)
+        AND i.order_date >= p.last_month AND i.order_date < p.this_month + INTERVAL 8 DAY
     GROUP BY 1
 )
 

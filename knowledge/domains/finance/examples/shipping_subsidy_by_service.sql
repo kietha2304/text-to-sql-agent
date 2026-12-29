@@ -20,6 +20,6 @@ FROM fct_settlements AS s
 INNER JOIN fct_orders AS o ON o.order_id = s.order_id
 LEFT JOIN dim_logistics_channels AS c ON c.logistics_channel_id = o.logistics_channel_id
 CROSS JOIN latest AS l
-WHERE s.release_date >= date_sub(l.this_month, INTERVAL 1 MONTH) AND s.release_date < l.this_month
+WHERE s.release_date >= l.this_month - INTERVAL 1 MONTH AND s.release_date < l.this_month
 GROUP BY 1
 ORDER BY 2 DESC

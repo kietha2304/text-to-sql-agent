@@ -7,7 +7,7 @@ SELECT
     priority,
     count(*) AS tickets,
     sum(CASE WHEN first_response_at IS NULL THEN 1 ELSE 0 END) AS not_answered_yet,
-    max(datediff((SELECT max(open_date) FROM fct_support_tickets), open_date)) AS oldest_days
+    max(dateDiff('day', open_date, (SELECT max(open_date) FROM fct_support_tickets))) AS oldest_days
 FROM fct_support_tickets
 WHERE NOT is_resolved
 GROUP BY 1, 2

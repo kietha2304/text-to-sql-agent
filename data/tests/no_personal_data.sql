@@ -1,7 +1,7 @@
 -- Fails when a view has a column whose name suggests personal data.
 {% set personal = 'e_?mail|phone|mobile|full_name|first_name|last_name|user_?name|address|birth|passw|bank|iban|card_number|tracking_number|holder|national_id|passport|latitude|longitude' %}
 {% set harmless = [] %} {# Is a column harmless? Add its name here. #}
-{% set views = columns_in(target.schema, 'VIEWS') %}
+{% set views = columns_in_views() %}
 {% if execute and not views %}
   {{ exceptions.raise_compiler_error("There are no views to check in " ~ target.schema) }}
 {% endif %}

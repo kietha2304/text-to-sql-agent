@@ -4,8 +4,10 @@ SELECT
   SUM(__chats) AS chats
 FROM (
   SELECT
-    DATE_TRUNC('MONTH', chat_date) AS metric_time__month,
-    CASE WHEN NOT conversation_id IS NULL THEN 1 ELSE 0 END AS __chats
+    dateTrunc('MONTH', chat_date) AS metric_time__month,
+    CASE WHEN NOT (
+      conversation_id IS NULL
+    ) THEN 1 ELSE 0 END AS __chats
   FROM fct_chats AS chats_src_10000
 ) AS subq_3
 GROUP BY

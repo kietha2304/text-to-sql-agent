@@ -5,16 +5,23 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(live_sessions_with_sale) AS __live_sessions_with_sale
+    SUM(__live_sessions_with_sale) AS __live_sessions_with_sale
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', session_date) AS metric_time__month,
-      orders > 0 AS live_session__has_sale,
-      CASE WHEN NOT live_session_id IS NULL THEN 1 ELSE 0 END AS live_sessions_with_sale
-    FROM fct_live_sessions AS live_sessions_src_10000
-  ) AS subq_2
-  WHERE
-    live_session__has_sale
+      live_sessions_with_sale AS __live_sessions_with_sale,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', session_date) AS metric_time__month,
+        orders > 0 AS live_session__has_sale,
+        CASE WHEN NOT (
+          live_session_id IS NULL
+        ) THEN 1 ELSE 0 END AS live_sessions_with_sale
+      FROM fct_live_sessions AS live_sessions_src_10000
+    ) AS subq_2
+    WHERE
+      live_session__has_sale
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

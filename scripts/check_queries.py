@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 from gateway.config import Settings  # noqa: E402
 from gateway.pipeline import Gateway  # noqa: E402
 
-AT_A_TIME = 2  # more can run a small StarRocks out of memory
+AT_A_TIME = 2  # the local ClickHouse has two processor cores
 
 
 def main():

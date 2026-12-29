@@ -8,9 +8,9 @@ WITH spend AS (
     SELECT
         b.user_id,
         b.first_order_month,
-        sum(CASE WHEN datediff(o.order_date, b.first_order_date) < 30 THEN o.total_amount_usd ELSE 0 END) AS spend_30d,
-        sum(CASE WHEN datediff(o.order_date, b.first_order_date) < 90 THEN o.total_amount_usd ELSE 0 END) AS spend_90d,
-        sum(CASE WHEN datediff(o.order_date, b.first_order_date) < 180 THEN o.total_amount_usd ELSE 0 END) AS spend_180d
+        sum(CASE WHEN dateDiff('day', b.first_order_date, o.order_date) < 30 THEN o.total_amount_usd ELSE 0 END) AS spend_30d,
+        sum(CASE WHEN dateDiff('day', b.first_order_date, o.order_date) < 90 THEN o.total_amount_usd ELSE 0 END) AS spend_90d,
+        sum(CASE WHEN dateDiff('day', b.first_order_date, o.order_date) < 180 THEN o.total_amount_usd ELSE 0 END) AS spend_180d
     FROM dim_buyers AS b
     INNER JOIN fct_orders AS o ON o.user_id = b.user_id
     WHERE o.is_confirmed AND NOT o.is_cancelled
@@ -21,7 +21,7 @@ cohorts AS (
     SELECT
         s.first_order_month,
         count(*) AS buyers,
-        datediff(max(x.last_day), last_day(s.first_order_month)) AS days_since_cohort_closed,
+        dateDiff('day', last_day(s.first_order_month), max(x.last_day)) AS days_since_cohort_closed,
         avg(s.spend_30d) AS spend_30d,
         avg(s.spend_90d) AS spend_90d,
         avg(s.spend_180d) AS spend_180d

@@ -28,7 +28,7 @@ CROSS JOIN bounds AS b
 LEFT JOIN fct_shipments AS sh ON sh.order_id = o.order_id
 LEFT JOIN requests AS r ON r.order_id = o.order_id
 WHERE o.is_confirmed
-    AND o.order_date >= date_sub(b.running_month, INTERVAL 4 MONTH)
-    AND o.order_date < date_sub(b.running_month, INTERVAL 1 MONTH)
+    AND o.order_date >= b.running_month - INTERVAL 4 MONTH
+    AND o.order_date < b.running_month - INTERVAL 1 MONTH
 GROUP BY 1
 ORDER BY 1

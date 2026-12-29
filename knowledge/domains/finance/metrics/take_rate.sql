@@ -16,12 +16,12 @@ FROM (
       __settled_gmv AS settled_gmv
     FROM (
       SELECT
-        DATE_TRUNC('MONTH', release_date) AS metric_time__month,
+        dateTrunc('MONTH', release_date) AS metric_time__month,
         SUM(platform_fee_amount_usd) AS __fee_revenue,
         SUM(items_amount_usd) AS __settled_gmv
       FROM fct_settlements AS settlements_src_10000
       GROUP BY
-        DATE_TRUNC('MONTH', release_date)
+        dateTrunc('MONTH', release_date)
     ) AS subq_4
   ) AS subq_5
   FULL OUTER JOIN (
@@ -30,28 +30,33 @@ FROM (
       COALESCE(__ad_revenue, 0) AS ad_revenue
     FROM (
       SELECT
-        DATE_TRUNC('MONTH', stat_date) AS metric_time__month,
+        dateTrunc('MONTH', stat_date) AS metric_time__month,
         SUM(spend_usd) AS __ad_revenue
       FROM fct_ad_daily AS ad_results_src_10000
       GROUP BY
-        DATE_TRUNC('MONTH', stat_date)
+        dateTrunc('MONTH', stat_date)
     ) AS subq_10
   ) AS subq_11
     ON subq_5.metric_time__month = subq_11.metric_time__month
   FULL OUTER JOIN (
     SELECT
       metric_time__month,
-      SUM(gmv) AS gmv
+      SUM(__gmv) AS gmv
     FROM (
       SELECT
-        DATE_TRUNC('MONTH', order_date) AS metric_time__month,
-        is_confirmed AS order__is_confirmed,
-        is_cancelled AS order__is_cancelled,
-        items_amount_usd AS gmv
-      FROM fct_orders AS orders_src_10000
-    ) AS subq_14
-    WHERE
-      order__is_confirmed AND NOT order__is_cancelled
+        gmv AS __gmv,
+        metric_time__month
+      FROM (
+        SELECT
+          dateTrunc('MONTH', order_date) AS metric_time__month,
+          is_confirmed AS order__is_confirmed,
+          is_cancelled AS order__is_cancelled,
+          items_amount_usd AS gmv
+        FROM fct_orders AS orders_src_10000
+      ) AS subq_14
+      WHERE
+        order__is_confirmed AND NOT order__is_cancelled
+    ) AS subq_15
     GROUP BY
       metric_time__month
   ) AS subq_18

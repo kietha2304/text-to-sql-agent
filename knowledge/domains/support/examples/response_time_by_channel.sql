@@ -7,11 +7,11 @@ SELECT
     priority,
     count(*) AS tickets,
     round(avg(hours_to_first_response), 2) AS average_hours_to_first_response,
-    round(percentile_approx(hours_to_first_response, 0.5), 2) AS median_hours_to_first_response,
+    round(quantileExactInclusive(0.5)(hours_to_first_response), 2) AS median_hours_to_first_response,
     round(avg(hours_to_resolution), 1) AS average_hours_to_resolution,
     round(avg(satisfaction_score), 2) AS average_satisfaction
 FROM fct_support_tickets
 WHERE open_date < (SELECT max(open_date) FROM fct_support_tickets)
-    AND open_date >= date_sub((SELECT max(open_date) FROM fct_support_tickets), INTERVAL 90 DAY)
+    AND open_date >= (SELECT max(open_date) FROM fct_support_tickets) - INTERVAL 90 DAY
 GROUP BY 1, 2
 ORDER BY 1, 2

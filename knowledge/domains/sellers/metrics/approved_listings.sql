@@ -5,18 +5,25 @@ SELECT
 FROM (
   SELECT
     metric_time__month,
-    SUM(approved_listings) AS __approved_listings
+    SUM(__approved_listings) AS __approved_listings
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', change_date) AS metric_time__month,
-      from_status AS listing_status_change__from_status,
-      to_status AS listing_status_change__to_status,
-      CASE WHEN NOT status_change_id IS NULL THEN 1 ELSE 0 END AS approved_listings
-    FROM fct_listing_status_changes AS listing_status_changes_src_10000
-  ) AS subq_2
-  WHERE
-    listing_status_change__from_status = 'pending_review'
-    AND listing_status_change__to_status = 'active'
+      approved_listings AS __approved_listings,
+      metric_time__month
+    FROM (
+      SELECT
+        dateTrunc('MONTH', change_date) AS metric_time__month,
+        from_status AS listing_status_change__from_status,
+        to_status AS listing_status_change__to_status,
+        CASE WHEN NOT (
+          status_change_id IS NULL
+        ) THEN 1 ELSE 0 END AS approved_listings
+      FROM fct_listing_status_changes AS listing_status_changes_src_10000
+    ) AS subq_2
+    WHERE
+      listing_status_change__from_status = 'pending_review'
+      AND listing_status_change__to_status = 'active'
+  ) AS subq_3
   GROUP BY
     metric_time__month
 ) AS subq_5

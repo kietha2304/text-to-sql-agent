@@ -8,8 +8,10 @@ FROM (
     SUM(__new_followers) AS __new_followers
   FROM (
     SELECT
-      DATE_TRUNC('MONTH', follow_date) AS metric_time__month,
-      CASE WHEN NOT follow_id IS NULL THEN 1 ELSE 0 END AS __new_followers
+      dateTrunc('MONTH', follow_date) AS metric_time__month,
+      CASE WHEN NOT (
+        follow_id IS NULL
+      ) THEN 1 ELSE 0 END AS __new_followers
     FROM fct_shop_follows AS shop_follows_src_10000
   ) AS subq_3
   GROUP BY

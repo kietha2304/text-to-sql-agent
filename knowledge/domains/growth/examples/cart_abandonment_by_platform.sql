@@ -16,7 +16,7 @@ CROSS JOIN (
     SELECT min(CASE WHEN is_abandoned THEN cart_date END) AS first_day, max(cart_date) AS last_day FROM fct_carts
 ) AS d
 LEFT JOIN dim_exchange_rates AS x ON x.currency_code = c.currency_code AND x.date_day = c.cart_date
-WHERE c.cart_date >= date_add(d.first_day, INTERVAL 2 DAY)
-    AND c.cart_date <= date_sub(d.last_day, INTERVAL 10 DAY)
+WHERE c.cart_date >= d.first_day + INTERVAL 2 DAY
+    AND c.cart_date <= d.last_day - INTERVAL 10 DAY
 GROUP BY 1
 ORDER BY 1
