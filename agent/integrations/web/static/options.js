@@ -1,7 +1,8 @@
 // Choices the agent offers under a reply: questions it needs answered, or what to ask next.
 //
 // One list is sent as soon as something is chosen. Several questions get a tab each and are sent
-// together from the last tab, as one message with a line for each. "Other" takes any other answer.
+// together from the last tab, as one message with a line for each. "Other" takes any other answer to
+// a question. What to ask next has none: the box to ask in is right below.
 
 import { el, fill, icon } from './page.js';
 
@@ -17,15 +18,15 @@ export function optionsCard(block, clarifies, send) {
 
   const [{ question, options }] = questions;
   const heading = question || (clarifies ? 'Choose one' : 'Explore next');
-  const list = choices(heading, options, clarifies ? 'answer' : 'question', (answer, isFinal) => isFinal && send(answer));
+  const list = choices(heading, options, clarifies, (answer, isFinal) => isFinal && send(answer));
   card.append(list.node);
   // An answer is settled then. What to ask next can still be asked later.
-  return { card, close: (message) => (clarifies ? list.settle(message) : list.other.remove()) };
+  return { card, close: (message) => clarifies && list.settle(message) };
 }
 
 function tabs(card, questions, send) {
   const answers = questions.map(() => '');
-  const lists = questions.map(({ question, options }, position) => choices(question, options, 'answer', (answer, isFinal) => {
+  const lists = questions.map(({ question, options }, position) => choices(question, options, true, (answer, isFinal) => {
     answers[position] = answer;
     describe();
     if (isFinal) open(next(position), true);
@@ -88,16 +89,16 @@ function tabs(card, questions, send) {
 
 // One question with its options. `choose` gets the answer, and whether the user is done with it:
 // typing under Other answers already, and Enter ends it.
-function choices(heading, options, kind, choose) {
+function choices(heading, options, hasOther, choose) {
   const buttons = options.map(({ label, detail }) => el('button', { type: 'button', class: 'option', onclick: () => { field.value = ''; mark(label); choose(label, true); } },
     el('span', { class: 'option-name' }, label), detail && el('span', { class: 'option-meta' }, detail)));
-  const field = el('input', { type: 'text', maxlength: '1000', placeholder: `Type your own ${kind}`, 'aria-label': 'Other', oninput: () => { mark(typed()); choose(typed(), false); } });
+  const field = el('input', { type: 'text', maxlength: '1000', placeholder: 'Type your own answer', 'aria-label': 'Other', oninput: () => { mark(typed()); choose(typed(), false); } });
   const typed = () => field.value.trim();
   const other = el('form', { class: 'option option-other', onsubmit: (event) => { event.preventDefault(); if (typed()) choose(typed(), true); } },
     el('span', { class: 'option-name' }, 'Other'), field,
     el('button', { type: 'submit', class: 'send', 'aria-label': 'Done' }, icon(UP)));
   other.addEventListener('click', () => field.focus());
-  const node = el('div', {}, el('h2', {}, heading), buttons, other);
+  const node = el('div', {}, el('h2', {}, heading), buttons, hasOther && other);
 
   function mark(answer) {
     const chosen = options.findIndex(({ label }) => label === answer);
@@ -117,5 +118,5 @@ function choices(heading, options, kind, choose) {
       other.querySelector('.send').remove();
     } else other.remove();
   }
-  return { node, other, settle };
+  return { node, settle };
 }

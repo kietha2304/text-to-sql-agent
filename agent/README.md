@@ -29,7 +29,7 @@ flowchart TD
     check -- "cannot be answered,<br/>or 5 failed attempts" --> none(["No answer, and why"])
     check -- "request is<br/>ambiguous" --> clarify(["Clarifying questions"])
     displays -.-> answer
-    answer & none & clarify -. "if needed" .-> options["Options to click, and Other.<br/>A tab for each question"]
+    answer & none & clarify -. "if needed" .-> options["Options to click.<br/>A tab for each question"]
     options -. "the choices are the<br/>next message" .-> request
 ```
 
@@ -154,8 +154,9 @@ A reply can end with options. They are for two cases:
   period. The agent offers them when its answer leaves something open, or when the data cannot answer but
   can answer something close.
 
-A complete answer, such as a single number, has none. With one list and no tabs, a click sends at once. The
-page adds **Other** to every list, with a field for any other answer.
+A complete answer, such as a single number, has none. With one list and no tabs, a click sends at once.
+Every question also has **Other**, with a field for any other answer. A list of what to ask next has none,
+because the chat box is right below it.
 
 What the user chooses becomes the next message of the chat, with a line for each question, so the agent sees
 it with what it asked. The questions are then settled and show what was chosen. Questions to ask next can

@@ -96,7 +96,8 @@ Questions to ask next are one list, without a line with "?". Write each in full,
 words, clear without this conversation, and only about what the knowledge files cover.
 
 Leave options out when the reply is complete, as with a single number that was asked for, a \
-definition, or a yes or no. The page adds a field for any other answer, so do not offer one."""
+definition, or a yes or no. The page lets the user type any other answer, so do not offer \
+one."""
 
 OUT_OF_ROUNDS = """You have no rounds left. Write your reply now from the results, charts and tables \
 you have, and say what you could not check."""
