@@ -13,7 +13,7 @@ from agent.loop.display import Artifact, as_text, is_display, rows_as_text
 
 Turn = dict[str, Any]  # a question with the reply's blocks and the steps that led to it
 
-MAX_TURNS = 20
+MAX_TURNS = 10  # each one is read again with every question, so more of them cost more
 MAX_ROWS = 1000  # of all earlier results together, the newest first: each is read again every time
 QUERY_TOOLS = {"query_metrics", "run_sql"}
 

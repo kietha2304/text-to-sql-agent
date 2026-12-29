@@ -428,9 +428,9 @@ def test_only_whole_results_of_the_last_turns_are_used_again():
     def ids(history, version="v"):
         return [each["id"] for each in reusable(history, version)]
 
-    assert MAX_TURNS == 20
-    assert ids([asked(1)] * 25) == [f"t{number}r1" for number in range(25, 5, -1)]
-    assert [number for number, _ in last_turns([asked(1)] * 25)] == list(range(6, 26))
+    assert MAX_TURNS == 10
+    assert ids([asked(1)] * 25) == [f"t{number}r1" for number in range(25, 15, -1)]
+    assert [number for number, _ in last_turns([asked(1)] * 25)] == list(range(16, 26))
     assert ids([asked(1), asked(100, row_count=101), asked(1, version="older")]) == ["t1r1"]
     assert ids([asked(1), asked(MAX_ROWS), asked(1)]) == ["t3r1", "t1r1"]
     assert ids([asked(1, version="")], version="") == []  # the dates could not be read

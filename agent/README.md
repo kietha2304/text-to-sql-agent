@@ -12,7 +12,7 @@ model. People reach it through a web chat or the terminal.
 
 ```mermaid
 flowchart TD
-    request(["Question, with the<br/>last 20 turns"]) --> route["<b>pick_domain</b><br/>from the index<br/>in AGENT.md, and read<br/>the data's dates"]
+    request(["Question, with the<br/>last 10 turns"]) --> route["<b>pick_domain</b><br/>from the index<br/>in AGENT.md, and read<br/>the data's dates"]
     route -- "shared files, INDEX.md<br/>and the dates" --> think
     route -- "same data as then?" --> earlier[("Earlier results,<br/>charts and tables<br/>of this chat")]
     earlier -- "still true" --> think
@@ -60,7 +60,7 @@ habit and not a lock. The steps above a reply still show the tools, files and SQ
 
 ## Using earlier results again
 
-What the agent found once in a chat, it does not query again. A follow-up question comes with the last 20
+What the agent found once in a chat, it does not query again. A follow-up question comes with the last 10
 turns: the questions, the replies, and the rows of every query behind them. The model first looks at what
 those already answer:
 
@@ -100,7 +100,7 @@ flowchart TD
     clear -- "no, and it changes<br/>the answer" --> ask["Write clarifying questions,<br/>with options"]
     clear -- "yes" --> have{"Do earlier results<br/>of this chat<br/>cover it?"}
     have -- "all of it" --> draft
-    have -- "part of it, or nothing" --> plan{"Plan the round: what does<br/>the answer need, and what<br/>in INDEX.md fits first?"}
+    have -- "only part, or none" --> plan{"Plan the round: what does<br/>the answer need, and what<br/>in INDEX.md fits first?"}
 
     plan -- "1. Metrics" --> query[["query_metrics"]]
     plan -- "2. Examples" --> example["domains/commercial/examples/<br/>SQL to adapt"]
@@ -156,7 +156,7 @@ without it the model has to spend a round asking.
 | Calls at the same time | 8 | The others wait for a free slot |
 | Attempts | 5 | The user is told there is no trusted answer, and why |
 | Time and rows for one query | 30 seconds, 1000 rows | Set in `gateway/.env` |
-| Earlier turns | 20 | Older ones are not sent to the model. They stay in the chat |
+| Earlier turns | 10 | Older ones are not sent to the model. They stay in the chat. More turns cost more with every question |
 | Rows kept of one result | 100 | A longer result is queried again when a later question needs it |
 | Rows of all earlier results together | 1000 | The oldest results are left out |
 
@@ -238,7 +238,7 @@ flowchart LR
   20 rows.
 - **History.** Chats are kept in the database `analytics_agent`, in the metadata Postgres of e2e-data-platform.
   Replies are stored whole, charts and tables with their rows, so an old chat shows what was answered then. A
-  follow-up question sees the last 20 turns, and [uses their results again](#using-earlier-results-again). The bin next to a chat's name deletes it for everyone, with its
+  follow-up question sees the last 10 turns, and [uses their results again](#using-earlier-results-again). The bin next to a chat's name deletes it for everyone, with its
   replies, for good.
 - **An answer belongs to the server, not the page.** Close or reload the page and it carries on. If the server
   stops, the question is marked as interrupted and can be asked again.
@@ -322,7 +322,7 @@ In `agent/.env`:
 
 ### What is sent to OpenAI
 
-The question, the last 20 turns of the chat with their query results, the knowledge files used and the new query
+The question, the last 10 turns of the chat with their query results, the knowledge files used and the new query
 results. The requests ask
 OpenAI not to store them (`store=False`).
 
