@@ -145,8 +145,9 @@ a:focus-visible, button:focus-visible, summary:focus-visible, .table-scroll:focu
 .chat-link a[aria-current="page"] { font-weight: 500; }
 .chat-link .icon-button { position: absolute; top: 3px; right: 3px; width: 30px; height: 30px; opacity: 0; }
 .chat-link .icon-button svg { width: 16px; height: 16px; }
-.chat-link:hover a, .chat-link:focus-within a { padding-right: 38px; }
-.chat-link:hover .icon-button, .chat-link:focus-within .icon-button { opacity: 1; }
+/* Always on the open chat, so that it can be found. On the others while the pointer is there. */
+.chat-link:is(:hover, :focus-within, :has(a[aria-current="page"])) a { padding-right: 38px; }
+.chat-link:is(:hover, :focus-within, :has(a[aria-current="page"])) .icon-button { opacity: 1; }
 
 .demo-note { padding: 18px 10px 4px; font-size: 12px; line-height: 1.45; color: var(--text-muted); }
 

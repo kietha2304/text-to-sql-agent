@@ -198,7 +198,8 @@ flowchart LR
   20 rows.
 - **History.** Chats are kept in the database `analytics_agent`, in the metadata Postgres of e2e-data-platform.
   Replies are stored whole, charts and tables with their rows, so an old chat shows what was answered then. A
-  follow-up question sees the last 10 turns.
+  follow-up question sees the last 10 turns. The bin next to a chat's name deletes it for everyone, with its
+  replies, for good.
 - **An answer belongs to the server, not the page.** Close or reload the page and it carries on. If the server
   stops, the question is marked as interrupted and can be asked again.
 - **No login.** Everyone who can open the page sees every chat, so it only listens on this computer.
