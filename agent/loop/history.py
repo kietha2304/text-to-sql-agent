@@ -6,33 +6,37 @@ knowledge changes. After that, only the text of the earlier replies is left.
 """
 
 import json
+import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from agent.loop.display import Artifact, as_text, is_display, rows_as_text
+from agent.loop.prompts import enclose
 
 Turn = dict[str, Any]  # a question with the reply's blocks and the steps that led to it
 
 MAX_TURNS = 10  # each one is read again with every question, so more of them cost more
+# The oldest are left out this many at a time. Left out one by one, the conversation would start with
+# another turn each time, and then all of it costs the full price: see in_parts in model.py.
+DROPPED_TURNS = 5
 MAX_ROWS = 1000  # of all earlier results together, the newest first: each is read again every time
 QUERY_TOOLS = {"query_metrics", "run_sql"}
 
 
 def with_history(
     request: str, history: Sequence[Turn], earlier: Sequence[Artifact] = (), max_rows: int = 20
-) -> str:
+) -> list[str]:
     """Put the last turns in front of the request, so a follow-up such as "and by market?" works.
 
-    What is in `earlier` comes with its id and all of its rows. Other charts and tables come without
-    an id and with `max_rows` at most.
+    Each turn is a part of its own, which stays the same in the next questions of the chat. What is
+    in `earlier` comes with its id and all of its rows. Other charts and tables come without an id
+    and with `max_rows` at most.
     """
     if not history:
-        return request
+        return [request]
     known = {artifact["id"]: artifact for artifact in earlier}
-    turns = "\n\n".join(
-        describe(number, turn, known, max_rows) for number, turn in last_turns(history)
-    )
-    return f"<conversation>\n{turns}\n</conversation>\n\n{request}"
+    turns = [describe(number, turn, known, max_rows) for number, turn in last_turns(history)]
+    return [*enclose("<conversation>\n", turns, ""), f"\n</conversation>\n\n{request}"]
 
 
 def reusable(history: Sequence[Turn], version: str) -> list[Artifact]:
@@ -59,7 +63,9 @@ def reusable(history: Sequence[Turn], version: str) -> list[Artifact]:
 
 def last_turns(history: Sequence[Turn]) -> list[tuple[int, Turn]]:
     """With their number in the whole chat, so that an id means the same in every later question."""
-    return list(enumerate(history, 1))[-MAX_TURNS:]
+    too_many = max(0, len(history) - MAX_TURNS)
+    left_out = math.ceil(too_many / DROPPED_TURNS) * DROPPED_TURNS
+    return list(enumerate(history, 1))[left_out:]
 
 
 def in_turn(number: int, name: str) -> str:

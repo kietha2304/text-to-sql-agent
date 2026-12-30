@@ -1,4 +1,4 @@
-"""A ChatOpenAI whose replies are scripted.
+"""OpenAI models whose replies are scripted.
 
 They are fed in at the HTTP level, so the requests LangChain builds are real too.
 """
@@ -9,6 +9,12 @@ from itertools import count
 
 import httpx
 from langchain_openai import ChatOpenAI
+from langchain_openai.decisions import OpenAIDecisions
+
+from agent.loop.knowledge import list_domains
+from agent.loop.model import Models, for_decision
+
+MODEL, CHEAP_MODEL = "gpt-6.2-sol", "gpt-6-luna"
 
 ids = count(1)
 
@@ -77,14 +83,33 @@ def checks(verdict, reason="Because."):
     return says(json.dumps({"verdict": verdict, "reason": reason}))
 
 
+def rejects(reason):
+    """Both checkers, because a draft that only the first one rejects still goes to the user."""
+    return [checks("retry", "The cheap one objects."), checks("retry", reason)]
+
+
 def picks(*domains):
-    return says(json.dumps({"domains": domains}))
+    """An answer of the Decisions API: how likely it is that each domain is needed."""
+    return {
+        "model": CHEAP_MODEL,
+        "answers": [
+            {"type": "predicate", "name": name, "probability": 0.9 if name in domains else 0.4}
+            for name in list_domains()
+        ],
+        "usage": {"input_tokens": 1, "output_tokens": 0},
+    }
 
 
 def cut_off(content):
     return reply(
         text(content), status="incomplete", incomplete_details={"reason": "max_output_tokens"}
     )
+
+
+def read(message):
+    """All the text of a message in a request, whether or not it was sent in parts."""
+    content = message["content"]
+    return content if isinstance(content, str) else "".join(part["text"] for part in content)
 
 
 class Script:
@@ -99,12 +124,17 @@ class Script:
         assert self.left, "the model was asked more often than scripted"
         return httpx.Response(200, json=self.left.pop(0))
 
-    def model(self) -> ChatOpenAI:
-        return ChatOpenAI(
-            model="gpt-6.2-sol",
-            reasoning={"effort": "medium", "summary": "auto"},
-            store=False,
-            api_key="test",
-            max_retries=0,
-            http_async_client=httpx.AsyncClient(transport=httpx.MockTransport(self.respond)),
+    def models(self) -> Models:
+        every = {
+            "api_key": "test",
+            "max_retries": 0,
+            "http_async_client": httpx.AsyncClient(transport=httpx.MockTransport(self.respond)),
+        }
+        writes = {**every, "reasoning": {"effort": "medium", "summary": "auto"}, "store": False}
+        best = ChatOpenAI(model=MODEL, **writes)
+        cheap = ChatOpenAI(model=CHEAP_MODEL, **writes)
+        return Models(
+            router=OpenAIDecisions(model=CHEAP_MODEL, **every),
+            analyst=best,
+            checkers=[for_decision(cheap), for_decision(best)],
         )

@@ -2,6 +2,7 @@
 
 import difflib
 import hashlib
+import re
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -17,15 +18,26 @@ def list_domains(folder: Path = KNOWLEDGE) -> list[str]:
     return sorted(path.parent.name for path in folder.glob("domains/*/INDEX.md"))
 
 
+def describe_domains(folder: Path = KNOWLEDGE) -> dict[str, str]:
+    """What each domain is for, from the index in AGENT.md."""
+    row = re.compile(r"^\| \[([\w-]+)\]\([^)]*\) \| (.+) \|$", re.MULTILINE)
+    uses = dict(row.findall((folder / GUIDE).read_text()))
+    return {name: uses[name] for name in list_domains(folder) if name in uses}
+
+
 def load_files(names: Iterable[str], folder: Path = KNOWLEDGE) -> str:
     return "\n\n".join(
         f'<file path="{name}">\n{(folder / name).read_text().strip()}\n</file>' for name in names
     )
 
 
-def load_domains(domains: Iterable[str], folder: Path = KNOWLEDGE) -> str:
-    """Return the shared files and each domain's index. The model opens the rest when it needs it."""
-    return load_files([*SHARED, *(f"domains/{name}/INDEX.md" for name in domains)], folder)
+def load_domains(domains: Iterable[str], folder: Path = KNOWLEDGE) -> list[str]:
+    """Return the shared files, then the index of each domain. The model opens the rest itself.
+
+    They are apart, and the domains always in one order, so that other questions start the same.
+    """
+    indexes = [f"domains/{name}/INDEX.md" for name in sorted(set(domains))]
+    return [load_files(SHARED, folder), *(load_files([index], folder) for index in indexes)]
 
 
 def fingerprint(folder: Path = KNOWLEDGE) -> str:

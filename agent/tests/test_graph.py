@@ -13,9 +13,10 @@ from agent.errors import AgentError
 from agent.loop import graph as graph_module
 from agent.loop.display import as_text
 from agent.loop.graph import MAX_ATTEMPTS, build_graph
+from agent.loop.knowledge import list_domains
 from agent.loop.history import MAX_ROWS, MAX_TURNS, last_turns, reusable
 from agent.tests.scripted_model import (
-    Script, call, calls, checks, cut_off, picks, reply, says, text, thought,
+    CHEAP_MODEL, MODEL, Script, call, calls, checks, cut_off, picks, read, rejects, reply, says, text, thought,
 )  # fmt: skip
 
 DRAFT = "GMV was $30.50."
@@ -61,7 +62,7 @@ async def ask(
     """Return the reply, the steps shown to the user, and the requests. The first picks the domain."""
     script = Script([picks(*domains), *script])
     steps, state = {}, {}
-    graph = build_graph(script.model(), list(tools))
+    graph = build_graph(script.models(), list(tools))
     async for kind, data in graph.astream(
         {"question": question, "history": history}, stream_mode=["custom", "values"]
     ):
@@ -97,11 +98,12 @@ async def test_answers_from_a_query_and_shows_the_evidence_to_the_checker():
     assert any(item.get("encrypted_content") == "sealed" for item in second["input"])
 
     assert "tools" not in check
-    evidence = check["input"][-1]["content"]
+    evidence = read(check["input"][-1])
     for expected in ["What was GMV?", 'run_sql {"sql": "SELECT gmv"}', "30.50", DRAFT]:
         assert expected in evidence
-    assert all(request["store"] is False for request in (route, first, second, check))
-    assert route["reasoning"]["effort"] == "low"
+    assert all(request["store"] is False for request in (first, second, check))
+    used = [request["model"] for request in (route, first, second, check)]
+    assert used == [CHEAP_MODEL, MODEL, MODEL, CHEAP_MODEL]
 
     assert [step["type"] for step in steps] == ["route", "thinking", "call", "thinking", "check"]
     assert steps[1]["text"] == "I need GMV."
@@ -111,7 +113,7 @@ async def test_answers_from_a_query_and_shows_the_evidence_to_the_checker():
 async def test_the_days_the_data_covers_come_with_the_knowledge():
     _, _, (_, first, check) = await ask([says(DRAFT), checks("answer")])
     for request in (first, check):
-        known = request["input"][0]["content"]
+        known = read(request["input"][0])
         assert "from 2025-12-28 to 2026-12-28" in known
         assert "last full day is 2026-12-27 and the last full month is November 2026" in known
 
@@ -122,7 +124,7 @@ async def test_the_days_the_data_covers_come_with_the_knowledge():
 
     answer, _, (_, first, _) = await ask([says(DRAFT), checks("answer")], tools=[run_sql])
     assert answer.status == "answer"
-    assert "<dates>" not in first["input"][0]["content"]
+    assert "<dates>" not in read(first["input"][0])
 
 
 async def test_only_the_picked_domain_is_loaded_and_other_files_are_opened_when_needed():
@@ -130,13 +132,14 @@ async def test_only_the_picked_domain_is_loaded_and_other_files_are_opened_when_
     script = [calls("open_knowledge", path=notes), says(DRAFT), checks("answer")]
     _, _, (route, first, second, check) = await ask(script)
 
-    assert "commercial" in json.dumps(route["text"]["format"]["schema"])
-    route_files, first_files = json.dumps(route["input"][0]), json.dumps(first["input"][0])
-    assert "AGENT.md" in route_files and 'INDEX.md\\\\\\">' not in route_files
+    asked = {question["name"]: question["instructions"] for question in route["questions"]}
+    assert set(asked) == set(list_domains())
+    assert "GMV, orders" in asked["commercial"]  # what the index in AGENT.md says it is for
+    first_files = json.dumps(first["input"][0])
     assert "# Commercial" in first_files and "# Logistics" not in first_files
     assert "It holds every order" not in first_files  # table notes
     assert "It holds every order" in outputs(second)[0]
-    assert "It holds every order" in check["input"][-1]["content"]
+    assert "It holds every order" in read(check["input"][-1])
 
 
 async def test_a_request_outside_every_domain_still_gets_a_reply():
@@ -147,23 +150,35 @@ async def test_a_request_outside_every_domain_still_gets_a_reply():
 
 async def test_a_rejected_draft_goes_back_with_the_reason():
     script = [
-        says("About 30."), checks("retry", "No query was run."),
+        says("About 30."), *rejects("No query was run."),
         calls("run_sql", sql="SELECT gmv"), says(DRAFT), checks("answer"),
     ]  # fmt: skip
     answer, steps, requests = await ask(script)
 
     assert as_text(answer.blocks) == DRAFT
-    assert "About 30." in json.dumps(requests[3]["input"])  # it still sees its earlier work
-    assert "No query was run." in requests[3]["input"][-1]["content"]
+    assert [request["model"] for request in requests[2:4]] == [CHEAP_MODEL, MODEL]
+    assert (
+        requests[2]["input"] == requests[3]["input"]
+    )  # the second does not see what the first said
+    assert "About 30." in json.dumps(requests[4]["input"])  # it still sees its earlier work
+    assert "No query was run." in read(requests[4]["input"][-1])
     assert [step["verdict"] for step in steps if step["type"] == "check"] == ["retry", "answer"]
 
 
+async def test_a_draft_that_only_the_cheap_checker_rejects_goes_to_the_user():
+    script = [says(DRAFT), checks("retry", "Add a caveat."), checks("answer", "It is correct.")]
+    answer, steps, _ = await ask(script)
+    assert (answer.status, as_text(answer.blocks)) == ("answer", DRAFT)
+    [check] = [step for step in steps if step["type"] == "check"]
+    assert (check["verdict"], check["reason"]) == ("answer", "It is correct.")
+
+
 async def test_gives_up_after_the_last_attempt_without_showing_the_draft():
-    script = [says("Maybe 70."), checks("retry", "Not backed by a query.")] * MAX_ATTEMPTS
+    script = [says("Maybe 70."), *rejects("Not backed by a query.")] * MAX_ATTEMPTS
     answer, _, requests = await ask(script)
 
     assert MAX_ATTEMPTS == 5
-    assert len(requests) == 11
+    assert len(requests) == 16
     assert answer.status == "no_answer"
     assert "Not backed by a query." in as_text(answer.blocks)
     assert "Maybe 70." not in as_text(answer.blocks)
@@ -203,7 +218,7 @@ async def test_a_reply_can_end_with_options_which_later_questions_still_see(verd
             ],
         },
     ]
-    assert "[[options]]" in check["input"][-1]["content"]
+    assert "[[options]]" in read(check["input"][-1])
 
     # Before there could be several questions, a saved reply held one list.
     older = [{"type": "options", "options": [{"label": "Net sales", "detail": ""}]}]
@@ -212,7 +227,7 @@ async def test_a_reply_can_end_with_options_which_later_questions_still_see(verd
         for blocks in (older, answer.blocks)
     ]
     _, _, (_, first, _) = await ask([says(DRAFT), checks("answer")], "Sales: GMV", history)
-    seen = first["input"][1]["content"]
+    seen = read(first["input"][1])
     assert "[[options]]\n- Net sales\n" in seen
     assert "? Sales | Which sales?\n- GMV | Confirmed orders\n- Revenue\n? When | " in seen
 
@@ -285,7 +300,7 @@ async def test_out_of_rounds_the_model_must_reply_with_what_it_has(monkeypatch):
     assert as_text(answer.blocks) == DRAFT
     assert "at most 2 rounds" in json.dumps(first["input"][0])
     assert [r["tool_choice"] for r in (first, second, last)] == ["auto", "auto", "none"]
-    assert "You have no rounds left" in last["input"][-1]["content"]
+    assert "You have no rounds left" in read(last["input"][-1])
 
 
 async def test_a_chart_shows_the_query_result_where_the_reply_puts_it():
@@ -308,7 +323,7 @@ async def test_a_chart_that_was_never_made_is_sent_back_without_asking_the_check
     script = [says("Look:\n\n[[d9]]"), says(DRAFT), checks("answer")]
     answer, _, requests = await ask(script)
     assert as_text(answer.blocks) == DRAFT
-    assert "no chart or table d9" in requests[2]["input"][-1]["content"]
+    assert "no chart or table d9" in read(requests[2]["input"][-1])
 
 
 async def test_a_follow_up_comes_with_the_conversation():
@@ -325,8 +340,8 @@ async def test_a_follow_up_comes_with_the_conversation():
     }]  # fmt: skip
     script = [says(DRAFT), checks("answer")]
     _, _, requests = await ask(script, "And by market?", history)
-    for request in requests:  # the router, the analyst and the checker
-        sent = request["input"][1]["content"]
+    route, *others = requests
+    for sent in [route["input"], *(read(request["input"][1]) for request in others)]:
         for expected in [
             "What was GMV?",
             DRAFT,
@@ -366,11 +381,11 @@ async def test_what_was_found_before_answers_a_later_question_without_a_query():
         "t1d2", LINE, [["2026-10-01", 10.25], ["2026-11-01", 30.5]],
     )  # fmt: skip
     for request in (think, check):
-        sent = request["input"][1]["content"]
+        sent = read(request["input"][1])
         assert "Result t1r1:\nmonth | gmv\n2026-10-01 | 10.25\n2026-11-01 | 30.50\n" in sent
         assert "[chart t1d2: GMV by month] from result t1r1" in sent
         assert sent.count("2026-10-01") == 1  # the rows are paid for once
-    assert "2026-10-01" not in route["input"][1]["content"]
+    assert "It tripled." in route["input"] and "2026-10-01" not in route["input"]
 
     # The third question draws the result of the first in another way, and shows its chart again.
     bars = {**LINE, "mark": "bar"}
@@ -380,7 +395,7 @@ async def test_what_was_found_before_answers_a_later_question_without_a_query():
         checks("answer"),
     ]
     third, (_, think, *_) = await turn(script, "As bars?", [first, second])
-    assert think["input"][1]["content"].count("[chart t1d2: GMV by month] from result t1r1") == 2
+    assert read(think["input"][1]).count("[chart t1d2: GMV by month] from result t1r1") == 2
     assert [(block["id"], block["spec"]) for block in third["blocks"]] == [
         ("d1", bars), ("t1d2", LINE),
     ]  # fmt: skip
@@ -388,6 +403,37 @@ async def test_what_was_found_before_answers_a_later_question_without_a_query():
     found = {each["id"]: each for each in reusable([first, second, third], version)}
     assert set(found) == {"t1r1", "t1d2", "t3d1"}
     assert found["t3d1"]["result"] == "t1r1"
+
+
+def kept(request):
+    """What OpenAI keeps of a request, as far as each mark: the tools come before the messages."""
+    seen, found = json.dumps(request.get("tools")), []
+    for message in request["input"]:
+        content = message.get("content")
+        for part in content if isinstance(content, list) else []:
+            seen += part["text"]
+            if part.get("prompt_cache_breakpoint") == {"mode": "explicit"}:
+                found.append(seen)
+    return found
+
+
+async def test_later_questions_start_with_what_openai_still_has():
+    script = [says(DRAFT), checks("answer")]
+    one, first = await turn(script, "What was GMV?", domains=["logistics", "commercial"])
+    two, second = await turn(script, "And by market?", [one], domains=["commercial", "logistics"])
+    _, third = await turn(script, "And in Vietnam?", [one, two], domains=["commercial"] * 2)
+
+    # One after the shared files, one after each domain and one after each turn.
+    for step in (1, 2):
+        before, after, other_domain = (kept(requests[step]) for requests in (first, second, third))
+        assert [len(before), len(after), len(other_domain)] == [3, 4, 4]
+        assert before == after[:3]
+        assert before[:2] == other_domain[:2]
+        assert "# Commercial" not in before[0] and "GLOSSARY.md" in before[0]
+        assert "<dates>" not in after[2]  # they change every day
+    # What is only in one request is not kept, but every round of the analyst starts with the last.
+    modes = [request.get("prompt_cache_options") for request in third[1:]]
+    assert modes == [None, {"mode": "explicit"}]
 
 
 async def test_after_a_new_load_what_was_found_before_is_queried_again():
@@ -404,10 +450,10 @@ async def test_after_a_new_load_what_was_found_before_is_queried_again():
         checks("answer"),
     ]
     _, (_, think, again, last, _) = await turn(script, "And now?", [first], tools=[run_sql])
-    sent = think["input"][1]["content"]
+    sent = read(think["input"][1])
     assert "t1r1" not in sent and "t1d2" not in sent
     assert "It tripled." in sent and "[chart: GMV by month]" in sent  # still there to refer to
-    assert "no chart or table t1d2" in again["input"][-1]["content"]
+    assert "no chart or table t1d2" in read(again["input"][-1])
     assert "There is no result 't1r1'" in outputs(last)[0]
 
 
@@ -430,7 +476,9 @@ def test_only_whole_results_of_the_last_turns_are_used_again():
 
     assert MAX_TURNS == 10
     assert ids([asked(1)] * 25) == [f"t{number}r1" for number in range(25, 15, -1)]
-    assert [number for number, _ in last_turns([asked(1)] * 25)] == list(range(16, 26))
+    # Between 6 and 10 turns, which start at the same one for five questions in a row.
+    starts = [last_turns([asked(1)] * count)[0][0] for count in range(1, 22)]
+    assert starts == [1] * 10 + [6] * 5 + [11] * 5 + [16]
     assert ids([asked(1), asked(100, row_count=101), asked(1, version="older")]) == ["t1r1"]
     assert ids([asked(1), asked(MAX_ROWS), asked(1)]) == ["t3r1", "t1r1"]
     assert ids([asked(1, version="")], version="") == []  # the dates could not be read

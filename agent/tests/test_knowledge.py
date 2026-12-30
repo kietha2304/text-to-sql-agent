@@ -3,6 +3,7 @@ from langchain_core.tools import ToolException
 
 from agent.loop.knowledge import (
     KNOWLEDGE,
+    describe_domains,
     fingerprint,
     knowledge_tool,
     list_domains,
@@ -21,15 +22,20 @@ def test_one_domain_does_not_load_another(tmp_path):
         (tmp_path / "domains" / domain / "tables/t.md").write_text(f"{domain} notes")
 
     assert list_domains(tmp_path) == ["billing", "support"]
-    text = load_domains(["billing"], tmp_path)
-    assert "GLOSSARY.md" in text and "CONVENTIONS.md" in text and "billing index" in text
-    assert "support" not in text and "notes" not in text
+    shared, billing = load_domains(["billing"], tmp_path)
+    assert "GLOSSARY.md" in shared and "CONVENTIONS.md" in shared and "billing index" in billing
+    assert "support" not in shared + billing and "notes" not in shared + billing
+
+    both = load_domains(["support", "billing", "support"], tmp_path)
+    assert both[:2] == [shared, billing] and len(both) == 3  # one order, whatever was picked first
 
 
 def test_every_domain_is_in_the_index_the_router_reads():
     guide = (KNOWLEDGE / "AGENT.md").read_text()
     for domain in list_domains():
         assert f"domains/{domain}/INDEX.md" in guide
+    uses = describe_domains()
+    assert sorted(uses) == list_domains() and uses["commercial"].startswith("GMV, orders")
 
 
 def test_opens_only_knowledge_files():

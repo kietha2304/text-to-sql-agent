@@ -68,7 +68,7 @@ async def test_answers_with_a_chart_from_the_real_gateway(tmp_path):
         "MRR by month?",
         on_step=lambda step: steps.update({step["id"]: step}),
         env_file=folder / "gateway.env",
-        model=script.model(),
+        models=script.models(),
     )
 
     chart = found.blocks[1]

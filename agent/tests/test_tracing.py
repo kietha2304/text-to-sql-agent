@@ -69,7 +69,7 @@ def sent(monkeypatch):
 
 
 async def ask(script, question=QUESTION):
-    return await run.answer(question, model=Script([picks("commercial"), *script]).model())
+    return await run.answer(question, models=Script([picks("commercial"), *script]).models())
 
 
 @pytest.mark.parametrize("missing", [*tracing.SETTINGS, None])
@@ -97,10 +97,12 @@ async def test_a_trace_shows_the_question_the_work_and_the_reply(sent):
     assert not [span["name"] for span in spans if span["name"].startswith("Runnable")]
     names = {span["id"]: span["name"] for span in spans}
     assert [names[span["parent"].span_id] for span in spans if span["name"] == "ChatOpenAI"] == [
-        "pick_domain", "think", "think", "check_answer",
+        "think", "think", "check_answer",
     ]  # fmt: skip
+    [picking] = [span for span in spans if span["name"] == "OpenAIDecisions"]
+    assert names[picking["parent"].span_id] == "pick_domain"
     types = [span["langfuse.observation.type"] for span in spans]
-    assert types.count("generation") == 4
+    assert types.count("generation") == 3
     dates, query = [span for span in spans if span["langfuse.observation.type"] == "tool"]
     assert "newest_day" in dates["langfuse.observation.input"]
     assert "SELECT gmv" in query["langfuse.observation.input"]
@@ -124,7 +126,7 @@ async def test_a_failure_and_a_stop_are_marked(sent):
     assert root["langfuse.observation.level"] == "ERROR"
 
     script = Script([picks("commercial")])
-    asking = asyncio.create_task(run.answer(QUESTION, model=script.model()))
+    asking = asyncio.create_task(run.answer(QUESTION, models=script.models()))
     await asyncio.sleep(0)
     asking.cancel()
     with pytest.raises(asyncio.CancelledError):

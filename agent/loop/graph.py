@@ -10,6 +10,12 @@ pick_domain -> think <-> run_calls      at most MAX_ROUNDS rounds in one attempt
 In a round the model reads the results so far and either sends more calls, which run at the same
 time, or writes a draft. A separate check decides whether the user gets to see it.
 
+Not every step needs the best model, so each has its own (see Models in model.py):
+- pick_domain: a small one that only says yes or no to each domain. It takes less than half a second.
+- think: the best one. It plans the queries and writes the reply.
+- check_answer: a cheap one reads every draft. If it finds a problem, the best one looks too, and only
+  then is the draft rejected: the cheap one rarely misses a mistake, but objects to good drafts.
+
 The graph keeps nothing after the reply. Earlier questions of a chat come in as `history`. What was
 found for them is used again while it is still true: if it covers the new question, the first round is
 a draft and there is no query at all.
@@ -34,7 +40,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.prebuilt.tool_node import ToolCallRequest, ToolInvocationError
-from pydantic import BaseModel, ValidationError, create_model
+from pydantic import BaseModel, ValidationError
 
 from agent.errors import AgentError
 from agent.loop.dates import read_dates
@@ -50,16 +56,21 @@ from agent.loop.display import (
 )
 from agent.loop.history import Turn, reusable, with_history
 from agent.loop.knowledge import (
-    GUIDE,
     KNOWLEDGE,
+    describe_domains,
     fingerprint,
     knowledge_tool,
-    list_domains,
     load_domains,
-    load_files,
 )
-from agent.loop.model import read_reasoning, read_reply, with_effort
-from agent.loop.prompts import ANALYST, CHECKER, OUT_OF_ROUNDS, ROUTER, with_knowledge
+from agent.loop.model import Models, in_parts, read_reasoning, read_reply, which_are_true
+from agent.loop.prompts import (
+    ANALYST,
+    CHECKER,
+    NEEDS_DOMAIN,
+    OUT_OF_ROUNDS,
+    ROUTER,
+    with_knowledge,
+)
 
 log = logging.getLogger(__name__)
 
@@ -84,7 +95,9 @@ class State(TypedDict, total=False):
     history: Sequence[Turn]
     earlier: list[Artifact]  # results, charts and tables from the history that are still true
     domains: list[str]  # picked from the index in AGENT.md
-    knowledge: str  # the files every later step starts with, and which days the data covers
+    # In parts, from what most questions share to what is only in this one: see in_parts in model.py.
+    knowledge: list[str]  # files every later step starts with, and which days the data covers
+    request: list[str]  # the earlier turns, then the question
     messages: Annotated[list[AnyMessage], operator.add]  # the request and all work on it
     attempts: int  # counting the one under way
     rounds: int  # used in this attempt
@@ -94,7 +107,7 @@ class State(TypedDict, total=False):
 
 
 def build_graph(
-    model: ChatOpenAI, gateway_tools: Sequence[BaseTool], knowledge: Path = KNOWLEDGE
+    models: Models, gateway_tools: Sequence[BaseTool], knowledge: Path = KNOWLEDGE
 ) -> CompiledStateGraph:
     tools = [knowledge_tool(knowledge), *gateway_tools, show_chart, show_table]
     free_slot = asyncio.Semaphore(MAX_PARALLEL)
@@ -111,14 +124,11 @@ def build_graph(
         today = datetime.datetime.now(datetime.UTC).date()
         request = f"Asked on {today:%A} {today} (UTC).\n\n{state['question']}"
         history = state.get("history", ())
-        route = create_model("Route", domains=(list[Literal[*list_domains(knowledge)]], ...))
-        instructions = with_knowledge(ROUTER, load_files([GUIDE], knowledge))
-        picked, (dates, load), edition = await asyncio.gather(
-            decide(route, instructions, with_history(request, history, max_rows=0), effort="low"),
+        domains, (dates, load), edition = await asyncio.gather(
+            needed_domains(with_history(request, history, max_rows=0)),
             read_dates(gateway_tools),
             asyncio.to_thread(fingerprint, knowledge),
         )
-        domains = picked.domains
         version = f"{load} {edition}" if load else ""  # kept with the steps, for later questions
         report(
             {
@@ -130,14 +140,24 @@ def build_graph(
             }
         )
         earlier = reusable(history, version)
+        request = with_history(request, history, earlier)
         return {
             "earlier": earlier,
             "domains": domains,
-            "knowledge": f"{load_domains(domains, knowledge)}\n\n{dates}",
-            "messages": [HumanMessage(with_history(request, history, earlier))],
+            "knowledge": [*load_domains(domains, knowledge), dates],
+            "request": request,
+            "messages": [HumanMessage(in_parts(request))],
             "attempts": 1,
             "rounds": 0,
         }
+
+    async def needed_domains(request: list[str]) -> list[str]:
+        """None, if the request is about something else."""
+        domains = describe_domains(knowledge)
+        index = "\n".join(f"- {name}: {uses}" for name, uses in domains.items())
+        claims = {name: NEEDS_DOMAIN.format(name=name, uses=uses) for name, uses in domains.items()}
+        text = ROUTER.format(domains=index) + "".join(request)
+        return await which_are_true(models.router, text, claims)
 
     async def think(state: State) -> State:
         """Read the results so far, then ask for more calls or write a draft."""
@@ -147,11 +167,11 @@ def build_graph(
         out_of_rounds = state["rounds"] >= MAX_ROUNDS
         added: list[AnyMessage] = [HumanMessage(OUT_OF_ROUNDS)] if out_of_rounds else []
         instructions = ANALYST.format(max_rounds=MAX_ROUNDS)
-        message = await model.bind_tools(
+        message = await models.analyst.bind_tools(
             tools, tool_choice="none" if out_of_rounds else "auto"
         ).ainvoke(
             [
-                SystemMessage(with_knowledge(instructions, state["knowledge"])),
+                SystemMessage(in_parts(with_knowledge(instructions, state["knowledge"]))),
                 *state["messages"],
                 *added,
             ]
@@ -212,25 +232,27 @@ def build_graph(
         if missing := missing_displays(state["draft"], artifacts(state)):
             reason = f"There is no chart or table {', '.join(missing)}. Make it, or leave it out."
             return Check(verdict="retry", reason=reason)
-        evidence = (
-            f"<request>\n{state['messages'][0].content}\n</request>\n\n"
+        work = (
+            f"\n</request>\n\n"
             f"<tool_calls>\n{describe_tool_calls(state['messages'])}\n</tool_calls>\n\n"
             f"<draft>\n{state['draft']}\n</draft>"
         )
+        *turns, question = state["request"]
+        evidence = [*turns, question + work]
+        evidence[0] = f"<request>\n{evidence[0]}"
         instructions = with_knowledge(CHECKER, state["knowledge"])
-        return await decide(Check, instructions, evidence)
+        for checker in models.checkers:
+            check = await decide(checker, Check, instructions, evidence)
+            if check.verdict != "retry":
+                break
+        return check
 
     async def decide[Output: BaseModel](
-        output: type[Output],
-        instructions: str,
-        content: str,
-        effort: str = "medium",
+        model: ChatOpenAI, output: type[Output], instructions: list[str], content: list[str]
     ) -> Output:
-        """Ask the model for one decision in a fixed format, without tools."""
-        decider = with_effort(model, effort).with_structured_output(
-            output, method="json_schema", include_raw=True
-        )
-        messages = [SystemMessage(instructions), HumanMessage(content)]
+        """Ask a model for one decision in a fixed format, without tools."""
+        decider = model.with_structured_output(output, method="json_schema", include_raw=True)
+        messages = [SystemMessage(in_parts(instructions)), HumanMessage(in_parts(content))]
         try:
             answer = await decider.ainvoke(messages)
         except ValidationError as error:  # the reply was cut off in the middle of its JSON

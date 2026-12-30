@@ -28,7 +28,7 @@ from agent.errors import AgentError  # noqa: E402
 from agent.loop.display import as_text  # noqa: E402
 from agent.loop.gateway import gateway_tools  # noqa: E402
 from agent.loop.knowledge import KNOWLEDGE, list_domains  # noqa: E402
-from agent.loop.model import create_model  # noqa: E402
+from agent.loop.model import create_models  # noqa: E402
 from agent.loop.run import answer  # noqa: E402
 from agent.loop.tracing import langfuse  # noqa: E402
 from evals.runner.scoring import Fact, facts, missing  # noqa: E402
@@ -206,11 +206,20 @@ def run(cases: list[Case], name: str) -> list[Result]:
             task=task,
             evaluators=[score],
             max_concurrency=AT_A_TIME,
-            metadata={"model": create_model().model_name, "code": code_version()},
+            metadata={**model_names(), "code": code_version()},
         )
     client.flush()
     print(f"\nIn Langfuse: {run.experiment_url}")
     return [results[case.id] for case in cases]
+
+
+def model_names() -> dict[str, str]:
+    models = create_models()
+    return {
+        "router": models.router.model,
+        "analyst": models.analyst.model_name,
+        "checkers": ", ".join(checker.model_name for checker in models.checkers),
+    }
 
 
 def code_version() -> str:

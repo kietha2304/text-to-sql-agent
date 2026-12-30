@@ -1,9 +1,17 @@
 """What each step tells the model. The knowledge files it starts with are added to the end."""
 
-ROUTER = """Pick the knowledge domains needed for a request to an analytics agent, using the domain \
-index in AGENT.md below. Pick as few as cover the request, usually one. If the request follows on \
-from an earlier conversation, pick what the follow-up needs. Return an empty list if none fits. Do \
-not answer the request."""
+from collections.abc import Sequence
+
+ROUTER = """Requests to an analytics agent about an online marketplace, where independent shops sell \
+to buyers. Each request needs the knowledge of one domain, or sometimes of more. If it follows on \
+from an earlier conversation, only what the last request needs counts.
+
+The domains:
+{domains}
+
+"""
+
+NEEDS_DOMAIN = "Is the domain '{name}' needed to answer the last request? It covers: {uses}."
 
 ANALYST = """You answer analytics questions about the company's data.
 
@@ -181,5 +189,12 @@ In reason, say in one or two sentences why you chose the verdict. For retry, nam
 what to do about it."""
 
 
-def with_knowledge(instructions: str, knowledge: str) -> str:
-    return f"{instructions}\n\n<knowledge>\n{knowledge}\n</knowledge>"
+def with_knowledge(instructions: str, knowledge: Sequence[str]) -> list[str]:
+    return enclose(f"{instructions}\n\n<knowledge>\n", knowledge, "\n</knowledge>")
+
+
+def enclose(before: str, parts: Sequence[str], after: str) -> list[str]:
+    """Put text around parts that belong together, and an empty line between them."""
+    first, *others = parts
+    spaced = [before + first, *(f"\n\n{part}" for part in others)]
+    return [*spaced[:-1], spaced[-1] + after]

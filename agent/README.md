@@ -12,12 +12,12 @@ model. People reach it through a web chat or the terminal.
 
 ```mermaid
 flowchart TD
-    request(["Question, with the<br/>last 10 turns"]) --> route["<b>pick_domain</b><br/>from the index<br/>in AGENT.md, and read<br/>the data's dates"]
+    request(["Question, with up to<br/>10 earlier turns"]) --> route["<b>pick_domain</b> (small model)<br/>yes or no to each domain<br/>in AGENT.md, and read<br/>the data's dates"]
     route -- "shared files, INDEX.md<br/>and the dates" --> think
     route -- "same data as then?" --> earlier[("Earlier results,<br/>charts and tables<br/>of this chat")]
     earlier -- "still true" --> think
 
-    think["<b>think</b><br/>First: what do earlier<br/>results answer already?<br/>Plan queries for the rest.<br/>Then: is another round<br/>worth it?"]
+    think["<b>think</b> (best model)<br/>First: what do earlier<br/>results answer already?<br/>Plan queries for the rest.<br/>Then: is another round<br/>worth it?"]
     think == "yes, up to<br/>8 rounds" ==> run[["<b>run_calls</b><br/>up to 8 at once"]]
     run == results ==> think
 
@@ -25,9 +25,11 @@ flowchart TD
     run <-- MCP --> gateway[Gateway] <--> data[(ClickHouse)]
     run -- "show_chart<br/>show_table" --> displays["Charts and tables,<br/>filled from the results"]
 
-    think -- "no, no rounds left,<br/>or nothing to query" --> check{"<b>check_answer</b><br/>Is the draft<br/>correct?"}
-    check == "rejected, up to<br/>5 attempts" ==> think
-    check -- "yes, or 5<br/>failed attempts" --> respond["<b>respond</b><br/>Put charts, tables and<br/>options in the reply"]
+    think -- "no, no rounds left,<br/>or nothing to query" --> check{"<b>check_answer</b><br/>(small model)<br/>Is the draft<br/>correct?"}
+    check -- "no" --> second{"<b>check_answer</b><br/>(best model)<br/>Is it really<br/>wrong?"}
+    second == "rejected, up to<br/>5 attempts" ==> think
+    check -- yes --> respond
+    second -- "it is correct, or 5<br/>failed attempts" --> respond["<b>respond</b><br/>Put charts, tables and<br/>options in the reply"]
     displays -.-> respond
     earlier -.-> respond
     respond --> answer(["Answer: text,<br/>charts, tables"])
@@ -42,10 +44,10 @@ draft. Both have a limit, so neither can run forever.
 
 | Step | What it does |
 | --- | --- |
-| `pick_domain` | A short model call reads the index in `AGENT.md` and picks the domains. Meanwhile one quick query finds the first and newest day in the data, and shows which [earlier results](#using-earlier-results-again) are still true |
+| `pick_domain` | A small model says yes or no to each domain in the index of `AGENT.md`. Meanwhile one quick query finds the first and newest day in the data, and shows which [earlier results](#using-earlier-results-again) are still true |
 | `think` | The model reads the results so far, also those of earlier questions. It asks for more calls, or writes a draft |
 | `run_calls` | Runs the calls of a round at the same time: knowledge files, MCP tools, charts and tables |
-| `check_answer` | A separate model call compares the draft with the tool results and the knowledge, and rejects one that gives away how the agent works inside |
+| `check_answer` | A small model compares the draft with the tool results and the knowledge, and looks for anything that gives away how the agent works inside. If it objects, the best model decides |
 | `respond` | Puts the charts, tables and options in their place in the reply, or says no trusted answer was found |
 
 A rejected draft goes back to `think` with the reason. After 5 rejected attempts the user is told there
@@ -58,11 +60,29 @@ a metric counts and what a number is based on. Both steps are a model following 
 habit and not a lock. The steps above a reply still show the tools, files and SQL, see
 [Not done yet](#not-done-yet).
 
+## A model for each step
+
+Each step has the cheapest model that does it as well as the best one, tested on questions and drafts of this
+project:
+
+| Step | Model | Why |
+| --- | --- | --- |
+| `pick_domain` | `gpt-6-luna`, through OpenAI's [Decisions API](https://developers.openai.com/api/docs/guides/decisions) | It only gives the chance that each domain is needed, and writes nothing. It found the right one for 88 of 89 questions, and `gpt-6.2-sol` for 84. It takes 0.4 seconds instead of 1.4 |
+| `think` | `gpt-6.2-sol` | It plans the queries and writes the reply, so the answer depends on it most. `gpt-6.1-terra` costs half, but in one run of `evals/` with rephrased questions it got 14 of 16 right, and both that were wrong ask how many orders are waiting to be shipped |
+| `check_answer`, first look | `gpt-6-luna` with high effort | In 101 drafts, 78 of them with a mistake, mostly put in on purpose, it found 73 mistakes and `gpt-6.2-sol` 72. But it also rejected a good one |
+| `check_answer`, second look | `gpt-6.2-sol` | It only reads what the first look rejects, 2 of 21 drafts in a trial. So a good draft is not sent back for a detail |
+
+On the same 11 questions, this and [the marks below](#paying-less-for-what-is-sent-again) took the cost of one from
+3.5 to 1.9 cents. A question takes about as long as before.
+
+A domain counts as needed from a chance of 50%. If none is, the analyst gets only the shared files. If the wrong
+one is, it opens the right index itself.
+
 ## Using earlier results again
 
-What the agent found once in a chat, it does not query again. A follow-up question comes with the last 10
-turns: the questions, the replies, and the rows of every query behind them. The model first looks at what
-those already answer:
+What the agent found once in a chat, it does not query again. A follow-up question comes with up to 10
+earlier turns: the questions, the replies, and the rows of every query behind them. The model first looks at
+what those already answer:
 
 | The new question | What happens |
 | --- | --- |
@@ -87,6 +107,28 @@ and replies, but gets no ids, and queries again. The same goes for:
 It is the model that decides whether a result covers the question. It is told not to add up rates, averages or
 counts of different buyers.
 
+## Paying less for what is sent again
+
+Every request repeats most of the one before it. OpenAI keeps the start of a request for half an hour after its
+last use, and charges a twentieth of the price when another request, in any chat, starts with exactly the same
+text. So each request goes from what changes least to what changes most, with a mark where a shared part ends:
+
+| Part | Sent again by |
+| --- | --- |
+| The tools with their descriptions, the instructions, and the files every domain shares | Every question |
+| The index of each picked domain, always in the same order | Questions about the same domain |
+| Each earlier turn, on its own | Later questions in the same chat |
+| The dates, the question, the queries and the draft | No other question, so these have no mark |
+
+- **Keeping costs a quarter more than sending.** So the checkers, which send their last part only once, keep nothing after the last mark. The analyst does, because each of its rounds starts with the one before.
+- **Old turns go five at a time.** Leaving out one with every question would change the start of the conversation
+  every time, and all of it would be paid for in full.
+- **One changed word** in a tool, an instruction or a shared file means that everything after it is paid for in full
+  once more.
+
+The marks do not change what the model reads. On the same 53 requests, from 11 questions in 4 chats, they made it
+24% cheaper.
+
 ## How it finds knowledge and picks a tool
 
 Each file points to the next one, and what the model reads decides which MCP tool it calls. This is the
@@ -95,7 +137,7 @@ path for a question about sales:
 ```mermaid
 flowchart TD
     question([Question]) --> guide["AGENT.md<br/>index of domains"]
-    guide -- "router picks the domain" --> index["domains/commercial/INDEX.md<br/>with GLOSSARY.md and CONVENTIONS.md"]
+    guide -- "a small model says yes<br/>or no to each domain" --> index["domains/commercial/INDEX.md<br/>with GLOSSARY.md and CONVENTIONS.md"]
     index --> clear{"Do the files, or the chat,<br/>settle what is meant?"}
     clear -- "no, and it changes<br/>the answer" --> ask["Write clarifying questions,<br/>with options"]
     clear -- "yes" --> have{"Do earlier results<br/>of this chat<br/>cover it?"}
@@ -156,7 +198,7 @@ without it the model has to spend a round asking.
 | Calls at the same time | 8 | The others wait for a free slot |
 | Attempts | 5 | The user is told there is no trusted answer, and why |
 | Time and rows for one query | 30 seconds, 1000 rows | Set in `gateway/.env` |
-| Earlier turns | 10 | Older ones are not sent to the model. They stay in the chat. More turns cost more with every question |
+| Earlier turns | 10 | The oldest five are no longer sent to the model, so it gets 6 to 10. They stay in the chat. More turns cost more with every question |
 | Rows kept of one result | 100 | A longer result is queried again when a later question needs it |
 | Rows of all earlier results together | 1000 | The oldest results are left out |
 
@@ -167,7 +209,7 @@ rounds too.
 
 | Files | Loaded |
 | --- | --- |
-| `AGENT.md` | Always. It is all the router sees |
+| `AGENT.md` | Always. `pick_domain` gets only its list of domains |
 | `GLOSSARY.md`, `CONVENTIONS.md` | Always, once the domain is picked |
 | Which days the data covers | Always. It is not a file: every load of the data changes it, so it is queried for each question |
 | `domains/<domain>/INDEX.md` | Only for the domains picked |
@@ -228,7 +270,7 @@ flowchart LR
         agent -- "traces" --> langfuse["Langfuse"]
     end
     ui <-- "history" --> postgres[("Postgres<br/>analytics_agent")]
-    agent <-- "prompts,<br/>decisions" --> openai["OpenAI"]
+    agent <-- "prompts,<br/>decisions" --> openai["OpenAI:<br/>a model for each step"]
     gateway <-- "SELECT" --> clickhouse[("ClickHouse")]
 ```
 
@@ -238,7 +280,7 @@ flowchart LR
   20 rows.
 - **History.** Chats are kept in the database `analytics_agent`, in the metadata Postgres of e2e-data-platform.
   Replies are stored whole, charts and tables with their rows, so an old chat shows what was answered then. A
-  follow-up question sees the last 10 turns, and [uses their results again](#using-earlier-results-again). The bin next to a chat's name deletes it for everyone, with its
+  follow-up question sees up to 10 earlier turns, and [uses their results again](#using-earlier-results-again). The bin next to a chat's name deletes it for everyone, with its
   replies, for good.
 - **An answer belongs to the server, not the page.** Close or reload the page and it carries on. If the server
   stops, the question is marked as interrupted and can be asked again.
@@ -314,7 +356,8 @@ In `agent/.env`:
 | Setting | Default | |
 | --- | --- | --- |
 | `OPENAI_API_KEY` | none, required | |
-| `OPENAI_MODEL` | `gpt-6.2-sol` | Any OpenAI model with reasoning, tools and structured output |
+| `OPENAI_MODEL` | `gpt-6.2-sol` | Writes the reply, and has the last word on it. GPT-5.6 or later, for [the marks](#paying-less-for-what-is-sent-again), with reasoning, tools and structured output |
+| `OPENAI_CHECKER_MODEL` | `gpt-6-luna` | Reads each draft first. GPT-5.6 or later, with reasoning and structured output |
 | `OPENAI_REASONING_SUMMARY` | `detailed` | What the panel shows of the reasoning. `off` if OpenAI refuses summaries because your organization is not verified |
 | `CHAT_DATABASE_URL` | written by the script | Only for the web chat |
 | `LANGFUSE_BASE_URL`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | written by the script | Where to send [traces](#traces). If one is missing, none are sent |
@@ -322,9 +365,10 @@ In `agent/.env`:
 
 ### What is sent to OpenAI
 
-The question, the last 10 turns of the chat with their query results, the knowledge files used and the new query
-results. The requests ask
-OpenAI not to store them (`store=False`).
+The question, up to 10 earlier turns of the chat with their query results, the knowledge files used and the new
+query results. The requests ask OpenAI not to store them (`store=False`). The Decisions API, which only gets the
+question and the earlier turns, never does. OpenAI still keeps the start of a request
+for about half an hour, to [charge less for it](#paying-less-for-what-is-sent-again) the next time.
 
 ## Where the code is
 
@@ -332,7 +376,7 @@ OpenAI not to store them (`store=False`).
 | --- | --- |
 | `loop/graph.py` | The steps, the two loops and their limits |
 | `loop/prompts.py` | What the model is told when it routes, thinks and checks |
-| `loop/model.py` | The OpenAI model and its settings. The only file that knows the provider |
+| `loop/model.py` | The OpenAI model of each step, their settings, and the marks for what OpenAI keeps. The only file that knows the provider |
 | `loop/knowledge.py` | Loads a domain, and opens single files for the model |
 | `loop/gateway.py` | Starts the gateway and turns its MCP tools into LangChain tools |
 | `loop/dates.py` | Queries which days the data covers, and whether it was loaded again |
@@ -368,7 +412,10 @@ Do not run them at the same time as the gateway tests on one ClickHouse: those f
 
 - **Limits:** the constants at the top of `loop/graph.py`. For earlier turns, those in `loop/history.py`.
 - **When earlier results are used again:** "What you already have" in `ANALYST`, in `loop/prompts.py`.
-- **Model:** `OPENAI_MODEL` in `agent/.env`. For another provider, `loop/model.py`.
+- **What OpenAI keeps:** the parts in `loop/history.py`, `loop/knowledge.py` and `loop/prompts.py`, and the marks in
+  `loop/model.py`.
+- **Models:** `OPENAI_MODEL` and `OPENAI_CHECKER_MODEL` in `agent/.env`. For another provider, `loop/model.py`.
+  Run the evals after a change.
 - **How far the model explores, and when it draws a chart or offers options:** step 7 in `knowledge/AGENT.md`,
   and `ANALYST` in `loop/prompts.py`.
 - **What counts as a correct answer:** `CHECKER` in `loop/prompts.py`.
