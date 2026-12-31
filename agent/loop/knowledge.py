@@ -12,6 +12,9 @@ ROOT = Path(__file__).resolve().parents[2]
 KNOWLEDGE = ROOT / "knowledge"
 GUIDE = "AGENT.md"  # the workflow and the index of domains
 SHARED = [GUIDE, "GLOSSARY.md", "CONVENTIONS.md"]  # these apply to every domain
+NOTES = re.compile(
+    r"\[([^\]]+)\]\((?:\.\./([\w-]+)/)?tables/(\w+)\.md\)"
+)  # a link to a table's notes
 
 
 def list_domains(folder: Path = KNOWLEDGE) -> list[str]:
@@ -26,9 +29,33 @@ def describe_domains(folder: Path = KNOWLEDGE) -> dict[str, str]:
 
 
 def load_files(names: Iterable[str], folder: Path = KNOWLEDGE) -> str:
-    return "\n\n".join(
-        f'<file path="{name}">\n{(folder / name).read_text().strip()}\n</file>' for name in names
-    )
+    files = []
+    for name in names:
+        text = (folder / name).read_text().strip()
+        files.append(
+            f'<file path="{name}">\n{plain(text) if name.endswith(".md") else text}\n</file>'
+        )
+    return "\n\n".join(files)
+
+
+def plain(text: str) -> str:
+    """The same words without the Markdown that only helps people. It is a fifth of an index.
+
+    A link to a table's notes becomes the table's name, with its domain if that is another one.
+    AGENT.md says where the notes of a table are.
+    """
+    text = re.sub(r"<!--.*?-->\n?", "", text)
+    text = re.sub(r"^\|(?: --- \|)+\n", "", text, flags=re.MULTILINE)
+    text = re.sub(r"^\| (.*?) ?\|$", r"\1", text, flags=re.MULTILINE)  # the outer edges of a table
+    text = text.replace("`", "").replace("**", "")
+    return NOTES.sub(short_link, text)
+
+
+def short_link(link: re.Match[str]) -> str:
+    name, domain, table = link.groups()
+    if name == table:  # the text after it names the domain
+        return name
+    return f"{name} (see {table}{f' in {domain}' if domain else ''})"
 
 
 def load_domains(domains: Iterable[str], folder: Path = KNOWLEDGE) -> list[str]:

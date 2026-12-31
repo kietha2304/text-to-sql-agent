@@ -49,20 +49,20 @@ Use them by name with `query_metrics`. The SQL behind each one is in [`metrics/`
 
 ### Group by and filter on
 
-Every metric here: `metric_time`, `calendar_day`, `market`, `calendar_day__…`, `market__…`. Dates take a grain: `metric_time__month`. The letter under By adds:
+Every metric here: `metric_time`, `calendar_day`, `market`. The letter under By adds:
 
-- **A:** `buyer`, `order`, `shop`, `voucher`, `buyer__…`, `order__…`, `order__delivery_service__…`, `shop__…`, `voucher__…`, `voucher_use__…`
-- **B:** `buyer`, `shop`, `buyer__…`, `order__…`, `shop__…`
-- **C:** `buyer`, `voucher`, `buyer__…`, `voucher__…`, `voucher_claim__…`
-- **D:** `buyer`, `order`, `platform_campaign`, `product`, `shop`, `buyer__…`, `order__…`, `order__delivery_service__…`, `order_line__…`, `platform_campaign__…`, `product__…`, `shop__…`
-- **E:** `platform_campaign`, `product`, `shop`, `campaign_enrolment__…`, `platform_campaign__…`, `product__…`, `shop__…`
-- **F:** `product`, `shop`, `price_change__…`, `product__…`, `shop__…`
-- **G:** `affiliate`, `order`, `product`, `shop`, `affiliate__…`, `affiliate_conversion__…`, `order__…`, `order__buyer__…`, `order__delivery_service__…`, `product__…`, `shop__…`
-- **H:** `shop`, `order__…`, `shop__…`
-- **I:** `shop`, `live_session__…`, `shop__…`
-- **J:** `buyer`, `buyer__…`, `coin_change__…`
+- **A:** `buyer`, `order`, `shop`, `voucher`, `order__delivery_service__…`, `voucher_use__…`
+- **B:** `buyer`, `shop`, `order__…`
+- **C:** `buyer`, `voucher`, `voucher_claim__…`
+- **D:** `buyer`, `order`, `platform_campaign`, `product`, `shop`, `order__delivery_service__…`, `order_line__…`
+- **E:** `platform_campaign`, `product`, `shop`, `campaign_enrolment__…`
+- **F:** `product`, `shop`, `price_change__…`
+- **G:** `affiliate`, `order`, `product`, `shop`, `affiliate_conversion__…`, `order__buyer__…`, `order__delivery_service__…`
+- **H:** `shop`, `order__…`
+- **I:** `shop`, `live_session__…`
+- **J:** `buyer`, `coin_change__…`
 
-`…` stands for one of these names, as in `market__market_name`. The links explain them.
+Each one can be followed by a name from this table, as in `market__market_name`, and a date by a grain: `metric_time__month`. The links explain the names.
 
 | Prefix | Names |
 | --- | --- |

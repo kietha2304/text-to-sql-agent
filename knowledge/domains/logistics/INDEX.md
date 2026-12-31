@@ -41,13 +41,13 @@ Use them by name with `query_metrics`. The SQL behind each one is in [`metrics/`
 
 ### Group by and filter on
 
-Every metric here: `metric_time`, `buyer`, `calendar_day`, `market`, `order`, `shop`, `buyer__…`, `calendar_day__…`, `market__…`, `order__…`, `shop__…`. Dates take a grain: `metric_time__month`. The letter under By adds:
+Every metric here: `metric_time`, `buyer`, `calendar_day`, `market`, `order`, `shop`. The letter under By adds:
 
-- **A:** `delivery_service`, `fulfilment_centre`, `delivery_service__…`, `fulfilment_centre__…`, `parcel__…`
+- **A:** `delivery_service`, `fulfilment_centre`, `parcel__…`
 - **B:** `order__delivery_service__…`, `return_request__…`
-- **C:** `platform_campaign`, `product`, `order__delivery_service__…`, `order_line__…`, `platform_campaign__…`, `product__…`
+- **C:** `platform_campaign`, `product`, `order__delivery_service__…`, `order_line__…`
 
-`…` stands for one of these names, as in `market__market_name`. The links explain them.
+Each one can be followed by a name from this table, as in `market__market_name`, and a date by a grain: `metric_time__month`. The links explain the names.
 
 | Prefix | Names |
 | --- | --- |

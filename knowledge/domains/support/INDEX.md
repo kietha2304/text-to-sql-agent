@@ -28,12 +28,12 @@ Use them by name with `query_metrics`. The SQL behind each one is in [`metrics/`
 
 ### Group by and filter on
 
-Every metric here: `metric_time`, `buyer`, `calendar_day`, `market`, `shop`, `buyer__…`, `calendar_day__…`, `market__…`, `shop__…`. Dates take a grain: `metric_time__month`. The letter under By adds:
+Every metric here: `metric_time`, `buyer`, `calendar_day`, `market`, `shop`. The letter under By adds:
 
-- **A:** `order`, `order__…`, `order__delivery_service__…`, `ticket__…`
-- **B:** `product`, `product__…`, `review__…`
+- **A:** `order`, `order__delivery_service__…`, `ticket__…`
+- **B:** `product`, `review__…`
 
-`…` stands for one of these names, as in `market__market_name`. The links explain them.
+Each one can be followed by a name from this table, as in `market__market_name`, and a date by a grain: `metric_time__month`. The links explain the names.
 
 | Prefix | Names |
 | --- | --- |

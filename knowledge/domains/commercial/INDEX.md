@@ -50,15 +50,15 @@ Use them by name with `query_metrics`. The SQL behind each one is in [`metrics/`
 
 ### Group by and filter on
 
-Every metric here: `metric_time`, `calendar_day`, `market`, `calendar_day__…`, `market__…`. Dates take a grain: `metric_time__month`. The letter under By adds:
+Every metric here: `metric_time`, `calendar_day`, `market`. The letter under By adds:
 
-- **A:** `buyer`, `delivery_service`, `shop`, `buyer__…`, `delivery_service__…`, `order__…`, `shop__…`
-- **B:** `buyer`, `order`, `platform_campaign`, `product`, `shop`, `buyer__…`, `order__…`, `order__delivery_service__…`, `order_line__…`, `platform_campaign__…`, `product__…`, `shop__…`
-- **C:** `product`, `shop`, `product__…`, `product_day__…`, `shop__…`
-- **D:** `shop`, `shop__…`
+- **A:** `buyer`, `delivery_service`, `shop`, `order__…`
+- **B:** `buyer`, `order`, `platform_campaign`, `product`, `shop`, `order__delivery_service__…`, `order_line__…`
+- **C:** `product`, `shop`, `product_day__…`
+- **D:** `shop`
 - **E:** `search_term__…`
 
-`…` stands for one of these names, as in `market__market_name`. The links explain them.
+Each one can be followed by a name from this table, as in `market__market_name`, and a date by a grain: `metric_time__month`. The links explain the names.
 
 | Prefix | Names |
 | --- | --- |

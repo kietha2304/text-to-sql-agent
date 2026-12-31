@@ -71,6 +71,8 @@ async def test_answers_with_a_chart_from_the_real_gateway(tmp_path):
         models=script.models(),
     )
 
+    offered = {tool["name"] for tool in script.requests[1]["tools"]}
+    assert offered == {"open_knowledge", "query_metrics", "run_sql", "show_chart", "show_table"}
     chart = found.blocks[1]
     assert chart["columns"] == [month, "mrr"]
     assert chart["rows"] == [["2026-01-01", 30.5], ["2026-02-01", 30.0]]  # only this account's

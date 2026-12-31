@@ -52,17 +52,17 @@ Use them by name with `query_metrics`. The SQL behind each one is in [`metrics/`
 
 ### Group by and filter on
 
-Every metric here: `metric_time`, `calendar_day`, `market`, `calendar_day__…`, `market__…`. Dates take a grain: `metric_time__month`. The letter under By adds:
+Every metric here: `metric_time`, `calendar_day`, `market`. The letter under By adds:
 
-- **A:** `shop`, `shop__…`
-- **B:** `order`, `shop`, `order__…`, `order__buyer__…`, `order__delivery_service__…`, `settlement__…`, `shop__…`
-- **C:** `buyer`, `delivery_service`, `shop`, `buyer__…`, `delivery_service__…`, `order__…`, `shop__…`
-- **D:** `buyer`, `buyer__…`, `checkout__…`
-- **E:** `buyer`, `buyer__…`, `payment__…`
-- **F:** `buyer`, `order`, `shop`, `buyer__…`, `order__…`, `order__delivery_service__…`, `refund__…`, `shop__…`
-- **G:** `shop`, `shop__…`, `withdrawal__…`
+- **A:** `shop`
+- **B:** `order`, `shop`, `order__buyer__…`, `order__delivery_service__…`, `settlement__…`
+- **C:** `buyer`, `delivery_service`, `shop`, `order__…`
+- **D:** `buyer`, `checkout__…`
+- **E:** `buyer`, `payment__…`
+- **F:** `buyer`, `order`, `shop`, `order__delivery_service__…`, `refund__…`
+- **G:** `shop`, `withdrawal__…`
 
-`…` stands for one of these names, as in `market__market_name`. The links explain them.
+Each one can be followed by a name from this table, as in `market__market_name`, and a date by a grain: `metric_time__month`. The links explain the names.
 
 | Prefix | Names |
 | --- | --- |

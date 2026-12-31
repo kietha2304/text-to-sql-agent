@@ -1,7 +1,7 @@
 import pytest
 from langchain_core.tools import ToolException
 
-from agent.loop.display import check_colours, check_spec, names, numbers_as_numbers
+from agent.loop.display import check_colours, check_spec, names, numbers_as_numbers, rows_as_text
 
 COLUMNS = ["month", "market", "gmv"]
 X = {"field": "month", "type": "temporal"}
@@ -46,6 +46,15 @@ def test_more_groups_than_colours_are_refused():
     check_colours(colour, {"columns": COLUMNS, "rows": rows[:6]})
     with pytest.raises(ToolException, match="market has 7 values"):
         check_colours(colour, {"columns": COLUMNS, "rows": rows})
+
+
+def test_the_model_can_tell_no_rows_no_value_and_a_cut_off_result_apart():
+    result = {"columns": ["day", "gmv"], "rows": [["2026-01-01", None], ["", 0]]}
+    whole = rows_as_text({**result, "truncated": False})
+    assert whole == "day | gmv\n2026-01-01 | null\n | 0"
+    assert "more rows than the limit" in rows_as_text({**result, "truncated": True})
+    assert "... and 1 more rows" in rows_as_text({**result, "truncated": False}, max_rows=1)
+    assert "(no rows)" in rows_as_text({**result, "rows": [], "truncated": False})
 
 
 def test_amounts_become_numbers_and_names_that_look_like_numbers_do_not():

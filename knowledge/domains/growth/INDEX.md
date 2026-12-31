@@ -17,30 +17,31 @@ Use them by name with `query_metrics`. The SQL behind each one is in [`metrics/`
 
 | Metric | Meaning | By |
 | --- | --- | --- |
-| `sign_ups` | New accounts. They almost tripled within weeks of the order history starting, about a year ago: compare only months after that. |  |
-| `new_buyers` | Users by the day of their first order that was confirmed and not cancelled. Order history starts about a year ago, so in its first months older customers look new. |  |
-| `signup_to_purchase_rate_7_days` | Share of new accounts that bought within 7 days, as a fraction, by the day of the sign-up. Leave out accounts opened in the last 7 days, and before the oldest order: their purchases are not in the data. |  |
-| `signup_to_purchase_rate_30_days` | Share of new accounts that bought within 30 days, as a fraction, by the day of the sign-up. Leave out accounts opened in the last 30 days, and before the oldest order: their purchases are not in the data. |  |
-| `returning_buyers` | Buyers whose first purchase was in an earlier month. In the first months after the order history starts, older customers are missing here. Never add it up over months. | A |
-| `returning_buyer_share` | Returning buyers divided by buyers of the month, as a fraction. Group by metric_time__month. | A |
-| `returning_buyer_gmv` | GMV of buyers whose first purchase was in an earlier month, in US dollars. The rest of GMV is from new buyers. | A |
-| `returning_buyer_share_of_gmv` | GMV from returning buyers divided by GMV, as a fraction. | A |
-| `repeat_buyers` | Buyers with two or more purchases so far, by the day of their first one. |  |
-| `repeat_purchase_rate` | Share of buyers who bought again so far, as a fraction, by the day of their first purchase. Buyers who started recently had less time, so recent months always look worse. |  |
-| `average_lifetime_gmv` | GMV of a buyer so far in US dollars, on average, by the day of their first purchase. Buyers who started earlier had more time: for a fair comparison use the example on lifetime value. |  |
-| `average_lifetime_orders` | Orders of a buyer so far, on average, by the day of their first purchase. Buyers who started earlier had more time. |  |
-| `carts` | Shopping carts started. Only about the last month is kept, and its oldest days are incomplete. | B |
-| `abandoned_carts` | Carts without activity for a week. Those of the last ten days cannot be abandoned yet. | B |
-| `cart_abandonment_rate` | Abandoned carts divided by carts, as a fraction. Always filter metric_time: leave out the newest ten days and the oldest two, or it comes out far too low. | B |
+| `sign_ups` | New accounts. They almost tripled within weeks of the order history starting, about a year ago: compare only months after that. | A |
+| `new_buyers` | Users by the day of their first order that was confirmed and not cancelled. Order history starts about a year ago, so in its first months older customers look new. | A |
+| `signup_to_purchase_rate_7_days` | Share of new accounts that bought within 7 days, as a fraction, by the day of the sign-up. Leave out accounts opened in the last 7 days, and before the oldest order: their purchases are not in the data. | A |
+| `signup_to_purchase_rate_30_days` | Share of new accounts that bought within 30 days, as a fraction, by the day of the sign-up. Leave out accounts opened in the last 30 days, and before the oldest order: their purchases are not in the data. | A |
+| `returning_buyers` | Buyers whose first purchase was in an earlier month. In the first months after the order history starts, older customers are missing here. Never add it up over months. | B |
+| `returning_buyer_share` | Returning buyers divided by buyers of the month, as a fraction. Group by metric_time__month. | B |
+| `returning_buyer_gmv` | GMV of buyers whose first purchase was in an earlier month, in US dollars. The rest of GMV is from new buyers. | B |
+| `returning_buyer_share_of_gmv` | GMV from returning buyers divided by GMV, as a fraction. | B |
+| `repeat_buyers` | Buyers with two or more purchases so far, by the day of their first one. | A |
+| `repeat_purchase_rate` | Share of buyers who bought again so far, as a fraction, by the day of their first purchase. Buyers who started recently had less time, so recent months always look worse. | A |
+| `average_lifetime_gmv` | GMV of a buyer so far in US dollars, on average, by the day of their first purchase. Buyers who started earlier had more time: for a fair comparison use the example on lifetime value. | A |
+| `average_lifetime_orders` | Orders of a buyer so far, on average, by the day of their first purchase. Buyers who started earlier had more time. | A |
+| `carts` | Shopping carts started. Only about the last month is kept, and its oldest days are incomplete. | C |
+| `abandoned_carts` | Carts without activity for a week. Those of the last ten days cannot be abandoned yet. | C |
+| `cart_abandonment_rate` | Abandoned carts divided by carts, as a fraction. Always filter metric_time: leave out the newest ten days and the oldest two, or it comes out far too low. | C |
 
 ### Group by and filter on
 
-Every metric here: `metric_time`, `calendar_day`, `market`, `buyer__…`, `calendar_day__…`, `market__…`. Dates take a grain: `metric_time__month`. The letter under By adds:
+Every metric here: `metric_time`, `calendar_day`, `market`. The letter under By adds:
 
-- **A:** `buyer`, `delivery_service`, `shop`, `delivery_service__…`, `order__…`, `shop__…`
-- **B:** `buyer`, `cart__…`
+- **A:** `buyer__…`
+- **B:** `buyer`, `delivery_service`, `shop`, `order__…`
+- **C:** `buyer`, `cart__…`
 
-`…` stands for one of these names, as in `market__market_name`. The links explain them.
+Each one can be followed by a name from this table, as in `market__market_name`, and a date by a grain: `metric_time__month`. The links explain the names.
 
 | Prefix | Names |
 | --- | --- |

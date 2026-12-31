@@ -85,6 +85,7 @@ async def test_answers_from_a_query_and_shows_the_evidence_to_the_checker():
     }  # fmt: skip
     assert "Never guess a metric definition" in json.dumps(first["input"][0])  # AGENT.md
     assert outputs(second)[0].startswith("Result r1:\n") and "30.50" in outputs(second)[0]
+    assert "SELECT" not in outputs(second)[0]  # the rows are enough
     assert any(item.get("encrypted_content") == "sealed" for item in second["input"])
 
     assert "tools" not in check

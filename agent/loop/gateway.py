@@ -15,6 +15,9 @@ from agent.errors import AgentError
 from agent.loop.knowledge import ROOT
 
 ENV_FILE = ROOT / "gateway/.env"
+# knowledge/ lists every metric and table, with more about each. These are for agents without it, and
+# the model would read their descriptions with every request.
+LEFT_OUT = {"list_metrics", "describe_table"}
 
 
 @asynccontextmanager
@@ -40,7 +43,8 @@ async def gateway_tools(env_file: Path = ENV_FILE) -> AsyncIterator[list[BaseToo
     )  # fmt: skip
     try:
         async with Client(server) as client:
-            yield [as_langchain_tool(tool, client) for tool in (await client.list_tools()).tools]
+            tools = (await client.list_tools()).tools
+            yield [as_langchain_tool(tool, client) for tool in tools if tool.name not in LEFT_OUT]
     except BaseExceptionGroup as group:
         # The MCP client wraps every error in groups, including ones raised by our own code.
         error: BaseException = group

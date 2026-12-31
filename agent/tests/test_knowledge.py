@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from langchain_core.tools import ToolException
 
@@ -8,6 +10,7 @@ from agent.loop.knowledge import (
     knowledge_tool,
     list_domains,
     load_domains,
+    plain,
 )
 
 open_knowledge = knowledge_tool()
@@ -28,6 +31,33 @@ def test_one_domain_does_not_load_another(tmp_path):
 
     both = load_domains(["support", "billing", "support"], tmp_path)
     assert both[:2] == [shared, billing] and len(both) == 3  # one order, whatever was picked first
+
+
+def test_markdown_that_only_helps_people_is_left_out():
+    text = """<!-- Written by a script -->
+| Table | Use |
+| --- | --- |
+| [`fct_orders`](../commercial/tables/fct_orders.md) in commercial | **Sales** |
+| [`shop__…`](../sellers/tables/dim_shops.md) | `shop_type` |
+| [`parcel__…`](tables/fct_shipments.md) | `is_cod` |
+- [Return rate](examples/return_rate.sql)"""
+    assert (
+        plain(text)
+        == """Table | Use
+fct_orders in commercial | Sales
+shop__… (see dim_shops in sellers) | shop_type
+parcel__… (see fct_shipments) | is_cod
+- [Return rate](examples/return_rate.sql)"""
+    )
+
+
+def test_an_index_still_names_every_file_it_points_to():
+    for domain in list_domains():
+        index = KNOWLEDGE / f"domains/{domain}/INDEX.md"
+        shown = plain(index.read_text())
+        for link in re.findall(r"\]\(([^)#:]+\.(?:md|sql))\)", index.read_text()):
+            path = (index.parent / link).resolve().relative_to(KNOWLEDGE)
+            assert path.stem in shown and (path.parts[1] == domain or path.parts[1] in shown)
 
 
 def test_every_domain_is_in_the_index_the_router_reads():

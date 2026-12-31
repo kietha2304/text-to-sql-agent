@@ -49,6 +49,7 @@ from agent.loop.display import (
     is_display,
     is_query_result,
     missing_displays,
+    rows_as_text,
     show_chart,
     show_table,
     split_reply,
@@ -312,10 +313,14 @@ def call_number(messages: Sequence[AnyMessage], call_id: str) -> int:
 
 
 def name_result(message: ToolMessage, number: int) -> None:
-    """Give a query result or display an id, and tell the model what it is."""
+    """Give a query result or display an id, and tell the model what it is.
+
+    The model gets the rows without the SQL a metric became. That is often most of a result, and the
+    index already says what the metric counts.
+    """
     if is_query_result(message.artifact):
         message.artifact = {"id": f"r{number}", **message.artifact}
-        message.content = f"Result r{number}:\n{message.content}"
+        message.content = f"Result r{number}:\n{rows_as_text(message.artifact)}"
     elif is_display(message.artifact):
         message.artifact = {"id": f"d{number}", **message.artifact}
         message.content = f"Ready. Put [[d{number}]] on a line of its own where it should appear."

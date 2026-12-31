@@ -129,6 +129,19 @@ text. So each request goes from what changes least to what changes most, with a 
 The marks do not change what the model reads. On the same 53 requests, from 11 questions in 4 chats, they made it
 24% cheaper.
 
+**What is not sent.** What every question starts with, for one domain, is about 6,400 tokens. When no question came
+in the last half hour, that is most of what the next one costs. So the model does not get:
+
+| Left out | Why |
+| --- | --- |
+| The SQL that a metric became | It was about 300 of the 400 tokens of a small result. The index says what the metric counts, and the page still shows the SQL |
+| Markdown that only helps people: backticks, the edges of tables, comments, and links to table notes, which become the table's name | A fifth of an index. The files keep it, and `plain` in `loop/knowledge.py` takes it out |
+| The gateway's `list_metrics` and `describe_table` | `knowledge/` has every metric and table, with more about each |
+
+Together with shorter instructions, this took a question of `evals/` from 1.6 to 1.1 cents, and all 20 replies stayed
+right. Part of that is chance: `gpt-6.2-sol` had to check two drafts before and none after. Without that it is a quarter
+less.
+
 ## How it finds knowledge and picks a tool
 
 Each file points to the next one, and what the model reads decides which MCP tool it calls. This is the
@@ -213,7 +226,6 @@ rounds too.
 | --- | --- |
 | `AGENT.md` | Always. `pick_domain` gets only its list of domains |
 | `GLOSSARY.md`, `CONVENTIONS.md` | Always, once the domain is picked |
-| Which days the data covers | Always. It is not a file: every load of the data changes it, so it is queried for each question |
 | `domains/<domain>/INDEX.md` | Only for the domains picked |
 | Table notes, examples and the SQL of a metric | Only when the model opens them with `open_knowledge` |
 
@@ -380,7 +392,7 @@ for about half an hour, to [charge less for it](#paying-less-for-what-is-sent-ag
 | `loop/prompts.py` | What the model is told when it routes, thinks and checks |
 | `loop/model.py` | The OpenAI model of each step, their settings, and the marks for what OpenAI keeps. The only file that knows the provider |
 | `loop/knowledge.py` | Loads a domain, and opens single files for the model |
-| `loop/gateway.py` | Starts the gateway and turns its MCP tools into LangChain tools |
+| `loop/gateway.py` | Starts the gateway and turns the MCP tools the agent needs into LangChain tools |
 | `loop/display.py` | Checks charts and tables, fills them from a query result, and takes the options out of a draft |
 | `loop/history.py` | Puts the last turns of the chat in front of a question, and finds which of their results can be used again |
 | `loop/run.py` | Answers one question, start to finish. The terminal and the web chat both use it |

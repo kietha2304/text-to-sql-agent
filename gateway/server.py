@@ -49,7 +49,7 @@ def create_server(gateway: Gateway) -> MCPServer:
 
     @server.tool(annotations=READ_ONLY)
     def query_metrics(
-        metrics: Annotated[list[str], Field(min_length=1, description="Names from list_metrics")],
+        metrics: Annotated[list[str], Field(min_length=1, description="Metric names")],
         group_by: Annotated[
             list[str] | None,
             Field(
@@ -68,9 +68,14 @@ def create_server(gateway: Gateway) -> MCPServer:
         with readable_errors():
             return metric_tools.query_metrics(gateway, metrics, group_by, filters, order_by, limit)
 
-    @server.tool(annotations=READ_ONLY)
+    @server.tool(
+        annotations=READ_ONLY,
+        description=(
+            "Show a table's columns, types and descriptions. Use before run_sql. "
+            f"Tables: {', '.join(sorted(gateway.catalog.tables))}."
+        ),
+    )
     def describe_table(table: str) -> TableInfo:
-        """Show a table's columns, types and descriptions. Use before run_sql."""
         with readable_errors():
             return table_tools.describe_table(gateway, table)
 
@@ -78,8 +83,7 @@ def create_server(gateway: Gateway) -> MCPServer:
         annotations=READ_ONLY,
         description=(
             f"Run one {gateway.engine.dialect} SELECT statement, for questions no metric covers. "
-            f"Returns up to {gateway.max_rows} rows. Use table names without a database prefix. "
-            f"Tables: {', '.join(sorted(gateway.catalog.tables))}."
+            f"Returns up to {gateway.max_rows} rows. Use table names without a database prefix."
         ),
     )
     def run_sql(sql: str) -> QueryResult:

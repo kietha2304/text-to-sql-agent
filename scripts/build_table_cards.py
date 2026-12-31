@@ -80,9 +80,10 @@ def prefixes(metric):
 
 
 def group_names(metric):
-    """The keys a metric has, then its prefixes."""
+    """The keys a metric has, then the prefixes that are no key: a key can always be a prefix too."""
     found = prefixes(metric)
-    return [*found.pop("", []), *(f"{prefix}…" for prefix in sorted(found))]
+    keys = found.pop("", [])
+    return [*keys, *(f"{p}…" for p in sorted(found) if p.removesuffix("__") not in keys)]
 
 
 def described_by(manifest):
@@ -120,12 +121,12 @@ def render_metrics(domain, metrics, entities, notes):
         "",
         "### Group by and filter on",
         "",
-        f"Every metric here: {', '.join(f'`{n}`' for n in shared)}. Dates take a grain: "
-        "`metric_time__month`. The letter under By adds:",
+        f"Every metric here: {', '.join(f'`{n}`' for n in shared)}. The letter under By adds:",
         "",
         *(f"- **{letter}:** {group}" for group, letter in letters.items()),
         "",
-        "`…` stands for one of these names, as in `market__market_name`. The links explain them.",
+        "Each one can be followed by a name from this table, as in `market__market_name`, and a date by a "
+        "grain: `metric_time__month`. The links explain the names.",
         "",
         "| Prefix | Names |",
         "| --- | --- |",

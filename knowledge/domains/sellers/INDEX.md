@@ -22,44 +22,45 @@ Use them by name with `query_metrics`. The SQL behind each one is in [`metrics/`
 
 | Metric | Meaning | By |
 | --- | --- | --- |
-| `new_shops` | Shops by the day they were opened, whether or not they passed verification. |  |
-| `active_shops` | Shops allowed to sell now, whether or not they do. There is no history: metric_time is the day they joined, so never use it for a trend. For shops that sell, use selling_shops. |  |
-| `selling_shops` | Different shops with an order that was confirmed and not cancelled. Never add it up over months. | A |
-| `gmv_per_selling_shop` | GMV divided by selling shops in the same period, in US dollars. A few large shops pull it up. | A |
-| `orders_per_selling_shop` | Orders divided by selling shops in the same period. | A |
-| `shipped_orders` | Confirmed orders the carrier picked up, by the day of the order. The base of the late shipment rate. | A |
-| `late_shipments` | Shipped orders the seller handed over after the deadline, by the day of the order. | A |
-| `late_shipment_rate` | Late shipments divided by shipped orders, as a fraction. A shop needs under 10% for the preferred badge. | A |
-| `average_hours_to_ship` | Hours from the order until the carrier picked it up, over orders picked up. Pre-orders take about four times as long by design. | A |
-| `seller_cancelled_orders` | Confirmed orders the seller did not fulfil. | A |
-| `non_fulfilment_rate` | Orders cancelled by the seller divided by confirmed orders, as a fraction. A shop needs under 5% for the preferred badge. | A |
-| `chats` | Chats buyers started with shops. Leave out the newest three days: they are not complete. | B |
-| `chats_answered_in_time` | Chats a person in the shop answered within 12 hours. Automatic replies do not count. | B |
-| `chat_response_rate` | Chats answered in time divided by all chats, unanswered ones included, as a fraction. A shop needs 80% for the preferred badge. | B |
-| `median_chat_response_minutes` | Half of the answered chats got their first answer within this many minutes. Unanswered chats are not in it, so show the response rate next to it. | B |
-| `new_followers` | Times a user started to follow a shop, including follows undone later. | C |
-| `penalties` | Penalties given to shops. Only about a third of late shipments get one. | D |
-| `penalty_points` | Points given to shops for breaking the rules. They count within a calendar quarter: watch from 3, warned from 6, restricted from 12. | D |
-| `penalised_shops` | Different shops that got a penalty. Never add it up over months. | D |
-| `penalty_points_per_1000_orders` | Penalty points for every 1,000 confirmed orders of the same period. Points grow with orders, so this is the fair way to compare shops. | E |
-| `suspended_shops` | Times a shop was suspended. | F |
-| `closed_shops` | Times a shop was closed, by the seller or by the platform: split it by shop_status_change__changed_by. | F |
-| `approved_listings` | Product listings that passed review. | G |
-| `banned_listings` | Product listings the platform banned. For the reasons, use listing_status_change__reason. | G |
+| `new_shops` | Shops by the day they were opened, whether or not they passed verification. | A |
+| `active_shops` | Shops allowed to sell now, whether or not they do. There is no history: metric_time is the day they joined, so never use it for a trend. For shops that sell, use selling_shops. | A |
+| `selling_shops` | Different shops with an order that was confirmed and not cancelled. Never add it up over months. | B |
+| `gmv_per_selling_shop` | GMV divided by selling shops in the same period, in US dollars. A few large shops pull it up. | B |
+| `orders_per_selling_shop` | Orders divided by selling shops in the same period. | B |
+| `shipped_orders` | Confirmed orders the carrier picked up, by the day of the order. The base of the late shipment rate. | B |
+| `late_shipments` | Shipped orders the seller handed over after the deadline, by the day of the order. | B |
+| `late_shipment_rate` | Late shipments divided by shipped orders, as a fraction. A shop needs under 10% for the preferred badge. | B |
+| `average_hours_to_ship` | Hours from the order until the carrier picked it up, over orders picked up. Pre-orders take about four times as long by design. | B |
+| `seller_cancelled_orders` | Confirmed orders the seller did not fulfil. | B |
+| `non_fulfilment_rate` | Orders cancelled by the seller divided by confirmed orders, as a fraction. A shop needs under 5% for the preferred badge. | B |
+| `chats` | Chats buyers started with shops. Leave out the newest three days: they are not complete. | C |
+| `chats_answered_in_time` | Chats a person in the shop answered within 12 hours. Automatic replies do not count. | C |
+| `chat_response_rate` | Chats answered in time divided by all chats, unanswered ones included, as a fraction. A shop needs 80% for the preferred badge. | C |
+| `median_chat_response_minutes` | Half of the answered chats got their first answer within this many minutes. Unanswered chats are not in it, so show the response rate next to it. | C |
+| `new_followers` | Times a user started to follow a shop, including follows undone later. | D |
+| `penalties` | Penalties given to shops. Only about a third of late shipments get one. | E |
+| `penalty_points` | Points given to shops for breaking the rules. They count within a calendar quarter: watch from 3, warned from 6, restricted from 12. | E |
+| `penalised_shops` | Different shops that got a penalty. Never add it up over months. | E |
+| `penalty_points_per_1000_orders` | Penalty points for every 1,000 confirmed orders of the same period. Points grow with orders, so this is the fair way to compare shops. | F |
+| `suspended_shops` | Times a shop was suspended. | G |
+| `closed_shops` | Times a shop was closed, by the seller or by the platform: split it by shop_status_change__changed_by. | G |
+| `approved_listings` | Product listings that passed review. | H |
+| `banned_listings` | Product listings the platform banned. For the reasons, use listing_status_change__reason. | H |
 
 ### Group by and filter on
 
-Every metric here: `metric_time`, `calendar_day`, `market`, `calendar_day__…`, `market__…`, `shop__…`. Dates take a grain: `metric_time__month`. The letter under By adds:
+Every metric here: `metric_time`, `calendar_day`, `market`. The letter under By adds:
 
-- **A:** `buyer`, `delivery_service`, `shop`, `buyer__…`, `delivery_service__…`, `order__…`
-- **B:** `buyer`, `shop`, `buyer__…`, `chat__…`
-- **C:** `buyer`, `shop`, `buyer__…`, `shop_follow__…`
-- **D:** `shop`, `penalty__…`
-- **E:** `shop`
-- **F:** `shop`, `shop_status_change__…`
-- **G:** `product`, `shop`, `listing_status_change__…`, `product__…`
+- **A:** `shop__…`
+- **B:** `buyer`, `delivery_service`, `shop`, `order__…`
+- **C:** `buyer`, `shop`, `chat__…`
+- **D:** `buyer`, `shop`, `shop_follow__…`
+- **E:** `shop`, `penalty__…`
+- **F:** `shop`
+- **G:** `shop`, `shop_status_change__…`
+- **H:** `product`, `shop`, `listing_status_change__…`
 
-`…` stands for one of these names, as in `market__market_name`. The links explain them.
+Each one can be followed by a name from this table, as in `market__market_name`, and a date by a grain: `metric_time__month`. The links explain the names.
 
 | Prefix | Names |
 | --- | --- |

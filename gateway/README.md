@@ -70,7 +70,8 @@ limit is one more than the maximum of 1,000 rows, which shows whether any were l
 | `describe_table` | `table` | Columns, types and descriptions |
 | `run_sql` | `sql` | Rows from one `SELECT` |
 
-The agent should try metrics first and use `run_sql` only when none fits. No tool accepts an
+The agent should try metrics first and use `run_sql` only when none fits. The agent in `agent/` does not get
+`list_metrics` and `describe_table`, because its `knowledge/` files say the same. No tool accepts an
 account, so the model cannot ask for another one.
 
 Example input for `query_metrics`, giving revenue and take rate by market for November 2026:

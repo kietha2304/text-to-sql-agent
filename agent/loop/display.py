@@ -292,7 +292,11 @@ def display_as_text(display: Artifact, max_rows: int) -> str:
 def rows_as_text(result: Artifact, max_rows: int | None = None) -> str:
     rows = result["rows"][:max_rows]
     lines = [" | ".join(result["columns"])]
-    lines += [" | ".join("" if v is None else str(v) for v in row) for row in rows]
+    lines += [" | ".join("null" if v is None else str(v) for v in row) for row in rows]
+    if not result["rows"]:
+        lines.append("(no rows)")
     if left := len(result["rows"]) - len(rows):
         lines.append(f"... and {left} more rows")
+    if result["truncated"]:
+        lines.append("Cut off here: the query found more rows than the limit.")
     return "\n".join(lines)
