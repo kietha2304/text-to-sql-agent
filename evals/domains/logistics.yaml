@@ -8,7 +8,6 @@ cases:
     expect:
       answer:
         - |
-          SELECT count(*) AS waiting, sum(CASE WHEN ship_by_at < now_at THEN 1 ELSE 0 END) AS overdue
+          SELECT count(*) AS waiting, sum(CASE WHEN ship_by_at < now() THEN 1 ELSE 0 END) AS overdue
           FROM fct_orders
-          CROSS JOIN (SELECT max(ordered_at) AS now_at FROM fct_orders) AS latest
           WHERE order_status = 'to_ship'

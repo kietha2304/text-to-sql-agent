@@ -1,6 +1,6 @@
 import pytest
 
-from evals.runner.scoring import facts, missing
+from evals.runner.scoring import facts, missing, moved
 
 RATE = facts(["shop_type", "response_rate"], [["mall", 0.97353], ["standard", 0.84869]])
 
@@ -88,3 +88,9 @@ def test_what_the_user_cannot_see_does_not():
         "questions": [{"options": [{"label": "Mall 97.4%, standard 84.9%"}]}],
     }
     assert missing(RATE, [options]) == RATE
+
+
+def test_a_number_about_right_now_can_move_while_the_agent_works():
+    before, after = (facts(["overdue"], [[count]]) for count in (2570, 2572))
+    for shown, right in {2569: False, 2570: True, 2571: True, 2572: True, 2573: False}.items():
+        assert bool(missing(moved(before, after), text(f"{shown:,} are overdue"))) != right

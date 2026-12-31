@@ -43,7 +43,6 @@ from langgraph.prebuilt.tool_node import ToolCallRequest, ToolInvocationError
 from pydantic import BaseModel, ValidationError
 
 from agent.errors import AgentError
-from agent.loop.dates import read_dates
 from agent.loop.display import (
     Artifact,
     artifacts,
@@ -96,7 +95,7 @@ class State(TypedDict, total=False):
     earlier: list[Artifact]  # results, charts and tables from the history that are still true
     domains: list[str]  # picked from the index in AGENT.md
     # In parts, from what most questions share to what is only in this one: see in_parts in model.py.
-    knowledge: list[str]  # files every later step starts with, and which days the data covers
+    knowledge: list[str]  # the files every later step starts with
     request: list[str]  # the earlier turns, then the question
     messages: Annotated[list[AnyMessage], operator.add]  # the request and all work on it
     attempts: int  # counting the one under way
@@ -115,36 +114,35 @@ def build_graph(
     async def pick_domain(state: State) -> State:
         """Route the request with the index in AGENT.md, then load only what it points to.
 
-        Which days the data covers comes with the files. It changes with every load of the data, so
-        it is queried, while the model picks the domain. That also shows which earlier results are
-        still true. Their rows do not help to pick a domain, so the router does not get them.
+        "Today" and "now" are the time of the request, so it says when it was asked. The rows of
+        earlier results do not help to pick a domain, so the router does not get them.
         """
         report = get_stream_writer()
         report({"id": "route", "type": "route", "status": "running"})
-        today = datetime.datetime.now(datetime.UTC).date()
-        request = f"Asked on {today:%A} {today} (UTC).\n\n{state['question']}"
+        now = datetime.datetime.now(datetime.UTC)
+        request = f"Asked on {now:%A} {now:%Y-%m-%d} at {now:%H:%M} (UTC).\n\n{state['question']}"
         history = state.get("history", ())
-        domains, (dates, load), edition = await asyncio.gather(
+        domains, version = await asyncio.gather(
             needed_domains(with_history(request, history, max_rows=0)),
-            read_dates(gateway_tools),
             asyncio.to_thread(fingerprint, knowledge),
         )
-        version = f"{load} {edition}" if load else ""  # kept with the steps, for later questions
         report(
             {
                 "id": "route",
                 "type": "route",
                 "status": "done",
                 "domains": domains,
+                # Kept with the turn. They tell a later question whether it can use the results again.
                 "version": version,
+                "at": now.isoformat(timespec="seconds"),
             }
         )
-        earlier = reusable(history, version)
+        earlier = reusable(history, version, now)
         request = with_history(request, history, earlier)
         return {
             "earlier": earlier,
             "domains": domains,
-            "knowledge": [*load_domains(domains, knowledge), dates],
+            "knowledge": load_domains(domains, knowledge),
             "request": request,
             "messages": [HumanMessage(in_parts(request))],
             "attempts": 1,

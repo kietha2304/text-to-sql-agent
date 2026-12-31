@@ -5,6 +5,7 @@ test_gateway.py covers the same path with the real gateway.
 
 import asyncio
 import json
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from langchain_core.tools import ToolException, tool
@@ -36,20 +37,9 @@ def anyio_backend():
     return "asyncio"
 
 
-def loaded(orders):
-    return {
-        "columns": ["first_day", "newest_day", "orders"],
-        "rows": [["2025-12-28", "2026-12-28", orders]],
-        "truncated": False,
-        "sql": "",
-    }
-
-
 @tool(response_format="content_and_artifact")
 def run_sql(sql: str):
     """Run a query."""
-    if "newest_day" in sql:
-        return "", loaded(orders=100)
     if "gmw" in sql:
         raise ToolException("Unknown column gmw. Did you mean gmv?")
     result = {**MONTHS, "truncated": False, "sql": sql}
@@ -110,21 +100,18 @@ async def test_answers_from_a_query_and_shows_the_evidence_to_the_checker():
     assert steps[2]["status"] == "done" and steps[2]["result"]["row_count"] == 2
 
 
-async def test_the_days_the_data_covers_come_with_the_knowledge():
-    _, _, (_, first, check) = await ask([says(DRAFT), checks("answer")])
-    for request in (first, check):
-        known = read(request["input"][0])
-        assert "from 2025-12-28 to 2026-12-28" in known
-        assert "last full day is 2026-12-27 and the last full month is November 2026" in known
-
+async def test_the_request_says_when_it_was_asked_and_nothing_is_queried_for_it():
     @tool(response_format="content_and_artifact")
     def run_sql(sql: str):
         """Run a query."""
-        raise ToolException("There is no table fct_orders.")
+        raise AssertionError("There is nothing to query.")
 
-    answer, _, (_, first, _) = await ask([says(DRAFT), checks("answer")], tools=[run_sql])
-    assert answer.status == "answer"
-    assert "<dates>" not in read(first["input"][0])
+    script = [says(DRAFT), checks("answer")]
+    _, steps, (route, first, check) = await ask(script, tools=[run_sql])
+    asked = f"Asked on {datetime.now(UTC):%A %Y-%m-%d} at "
+    for sent in (route["input"], read(first["input"][1]), read(check["input"][1])):
+        assert asked in sent
+    assert [step["type"] for step in steps] == ["route", "thinking", "check"]
 
 
 async def test_only_the_picked_domain_is_loaded_and_other_files_are_opened_when_needed():
@@ -399,10 +386,12 @@ async def test_what_was_found_before_answers_a_later_question_without_a_query():
     assert [(block["id"], block["spec"]) for block in third["blocks"]] == [
         ("d1", bars), ("t1d2", LINE),
     ]  # fmt: skip
-    version = first["steps"][0]["version"]
-    found = {each["id"]: each for each in reusable([first, second, third], version)}
+    version, now = first["steps"][0]["version"], datetime.now(UTC)
+    found = {each["id"]: each for each in reusable([first, second, third], version, now)}
     assert set(found) == {"t1r1", "t1d2", "t3d1"}
     assert found["t3d1"]["result"] == "t1r1"
+    # The second question showed the chart of the first again. That does not make it any newer.
+    assert not reusable([hours_ago(first, 2), second], version, now)
 
 
 def kept(request):
@@ -430,26 +419,27 @@ async def test_later_questions_start_with_what_openai_still_has():
         assert before == after[:3]
         assert before[:2] == other_domain[:2]
         assert "# Commercial" not in before[0] and "GLOSSARY.md" in before[0]
-        assert "<dates>" not in after[2]  # they change every day
     # What is only in one request is not kept, but every round of the analyst starts with the last.
     modes = [request.get("prompt_cache_options") for request in third[1:]]
     assert modes == [None, {"mode": "explicit"}]
 
 
-async def test_after_a_new_load_what_was_found_before_is_queried_again():
-    @tool(response_format="content_and_artifact")
-    def run_sql(sql: str):
-        """Run a query."""
-        return ("", loaded(orders=101)) if "newest_day" in sql else ("", {**MONTHS, "sql": sql})
+def hours_ago(turn, hours):
+    """The same turn, as if it was asked that long ago."""
+    route, *steps = turn["steps"]
+    at = datetime.fromisoformat(route["at"]) - timedelta(hours=hours)
+    return {**turn, "steps": [{**route, "at": at.isoformat()}, *steps]}
 
-    first = await first_turn()
+
+async def test_after_two_hours_what_was_found_before_is_queried_again():
+    first = hours_ago(await first_turn(), 2)
     script = [
         says("Still tripled.\n\n[[t1d2]]"),
         calls("show_chart", result="t1r1", title="GMV by month", spec=LINE),
         says(DRAFT),
         checks("answer"),
     ]
-    _, (_, think, again, last, _) = await turn(script, "And now?", [first], tools=[run_sql])
+    _, (_, think, again, last, _) = await turn(script, "And now?", [first])
     sent = read(think["input"][1])
     assert "t1r1" not in sent and "t1d2" not in sent
     assert "It tripled." in sent and "[chart: GMV by month]" in sent  # still there to refer to
@@ -458,21 +448,27 @@ async def test_after_a_new_load_what_was_found_before_is_queried_again():
 
 
 def test_only_whole_results_of_the_last_turns_are_used_again():
-    def asked(rows, row_count=None, version="v"):
+    now = datetime.now(UTC)
+
+    def asked(rows, row_count=None, version="v", minutes=0):
         result = {"id": "r1", "columns": ["n"], "rows": [[1]] * rows, "truncated": False}
         call = {"type": "call", "tool": "run_sql", "input": {}, "status": "done"}
         return {
             "question": "?",
             "blocks": [],
             "steps": [
-                {"type": "route", "version": version},
+                {
+                    "type": "route",
+                    "version": version,
+                    "at": (now - timedelta(minutes=minutes)).isoformat(),
+                },
                 {**call, "result": {**result, "row_count": row_count or rows}},
                 {**call, "status": "error"},
             ],
         }
 
-    def ids(history, version="v"):
-        return [each["id"] for each in reusable(history, version)]
+    def ids(history):
+        return [each["id"] for each in reusable(history, "v", now)]
 
     assert MAX_TURNS == 10
     assert ids([asked(1)] * 25) == [f"t{number}r1" for number in range(25, 15, -1)]
@@ -481,7 +477,10 @@ def test_only_whole_results_of_the_last_turns_are_used_again():
     assert starts == [1] * 10 + [6] * 5 + [11] * 5 + [16]
     assert ids([asked(1), asked(100, row_count=101), asked(1, version="older")]) == ["t1r1"]
     assert ids([asked(1), asked(MAX_ROWS), asked(1)]) == ["t3r1", "t1r1"]
-    assert ids([asked(1, version="")], version="") == []  # the dates could not be read
+    assert ids([asked(1, minutes=120), asked(1, minutes=119)]) == ["t2r1"]
+    older = asked(1)
+    del older["steps"][0]["at"]  # saved before the time was kept
+    assert ids([older]) == []
 
 
 async def test_a_cut_off_reply_is_never_used():

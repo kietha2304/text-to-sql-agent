@@ -1,12 +1,14 @@
 """Earlier questions of a chat: as text the model can read, and as results it can use again.
 
 A result found once does not have to be queried again. Each one gets an id that says which question
-it came from, such as t2r3 for result r3 of the second. It can be used until the data or the
+it came from, such as t2r3 for result r3 of the second. It can be used for two hours, unless the
 knowledge changes. After that, only the text of the earlier replies is left.
 """
 
+import datetime
 import json
 import math
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -20,6 +22,7 @@ MAX_TURNS = 10  # each one is read again with every question, so more of them co
 # another turn each time, and then all of it costs the full price: see in_parts in model.py.
 DROPPED_TURNS = 5
 MAX_ROWS = 1000  # of all earlier results together, the newest first: each is read again every time
+MAX_AGE = datetime.timedelta(hours=2)  # the data is loaded at most that often
 QUERY_TOOLS = {"query_metrics", "run_sql"}
 
 
@@ -36,15 +39,15 @@ def with_history(
         return [request]
     known = {artifact["id"]: artifact for artifact in earlier}
     turns = [describe(number, turn, known, max_rows) for number, turn in last_turns(history)]
-    return [*enclose("<conversation>\n", turns, ""), f"\n</conversation>\n\n{request}"]
+    return [*enclose("<conversation>\n", turns), f"\n</conversation>\n\n{request}"]
 
 
-def reusable(history: Sequence[Turn], version: str) -> list[Artifact]:
-    """The results, charts and tables of the last turns that are still true."""
+def reusable(history: Sequence[Turn], version: str, now: datetime.datetime) -> list[Artifact]:
+    """The results, charts and tables of the last turns that are not out of date."""
     found: dict[str, Artifact] = {}
     rows = 0
     for number, turn in reversed(last_turns(history)):
-        if not version or version_of(turn) != version:
+        if not is_current(turn, version, now):
             continue
         for step in queries(turn):
             result = step.get("result")
@@ -57,6 +60,8 @@ def reusable(history: Sequence[Turn], version: str) -> list[Artifact]:
                 found[name] = {**result, "id": name}
         for block in filter(is_display, turn["blocks"]):
             name = in_turn(number, block["id"])
+            if not is_current(history[turn_of(name) - 1], version, now):
+                continue  # this turn showed it again, but it was found long before
             found[name] = {**block, "id": name, "result": in_turn(number, block["result"])}
     return list(found.values())
 
@@ -73,8 +78,16 @@ def in_turn(number: int, name: str) -> str:
     return name if name.startswith("t") else f"t{number}{name}"
 
 
-def version_of(turn: Turn) -> str:
-    return next((step.get("version", "") for step in turn["steps"] if step["type"] == "route"), "")
+def turn_of(name: str) -> int:
+    return int(re.match(r"t(\d+)", name)[1])
+
+
+def is_current(turn: Turn, version: str, now: datetime.datetime) -> bool:
+    """Found with the same knowledge, and not long ago."""
+    route = next((step for step in turn["steps"] if step["type"] == "route"), {})
+    if route.get("version") != version or "at" not in route:
+        return False
+    return now - datetime.datetime.fromisoformat(route["at"]) < MAX_AGE
 
 
 def queries(turn: Turn) -> list[dict[str, Any]]:

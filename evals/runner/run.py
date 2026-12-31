@@ -31,7 +31,7 @@ from agent.loop.knowledge import KNOWLEDGE, list_domains  # noqa: E402
 from agent.loop.model import create_models  # noqa: E402
 from agent.loop.run import answer  # noqa: E402
 from agent.loop.tracing import langfuse  # noqa: E402
-from evals.runner.scoring import Fact, facts, missing  # noqa: E402
+from evals.runner.scoring import Fact, facts, missing, moved  # noqa: E402
 
 AT_A_TIME = 2  # the local ClickHouse has two processor cores
 NOT_AVAILABLE = "explains_not_available"
@@ -94,6 +94,7 @@ async def look_up_answers(cases: list[Case]) -> None:
     async with gateway_tools() as tools:
         run_sql = next(tool for tool in tools if tool.name == "run_sql")
         for case in cases:
+            case.right = []
             for number, sql in enumerate(case.expect.get("answer", [])):
                 call = {
                     "type": "tool_call",
@@ -140,6 +141,10 @@ async def ask(case: Case, folder: Path) -> Result:
     result.status, result.reply = reply.status, as_text(reply.blocks)
     expected = "no_answer" if case.expect.get("behavior") == NOT_AVAILABLE else "answer"
     result.missing = missing(case.right, reply.blocks)
+    if result.missing:  # an answer about right now can have moved while the agent worked
+        before = case.right
+        await look_up_answers([case])
+        result.missing = missing(moved(before, case.right), reply.blocks)
     if reply.status != expected:
         result.problem = f"The reply is {reply.status}, not {expected}."
     elif result.missing:

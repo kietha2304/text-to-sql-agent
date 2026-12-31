@@ -17,7 +17,7 @@ cases:
               sum((actual_shipping_cost - shipping_fee_paid_by_buyer - shipping_rebate_from_platform) * usd_rate)
                   AS paid_by_sellers
           FROM fct_settlements
-          CROSS JOIN (SELECT date_trunc('month', max(release_date)) AS this_month FROM fct_settlements) AS latest
+          CROSS JOIN (SELECT date_trunc('month', today()) AS this_month) AS latest
           WHERE release_date >= this_month - INTERVAL 1 MONTH AND release_date < this_month
 
   - id: net_profit

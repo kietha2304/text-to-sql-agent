@@ -63,7 +63,8 @@ Add it to the file of its domain in `domains/`:
 ```
 
 - **The answer is SQL**, because the data changes every day. It is queried at the start of each run, through the same
-  gateway as the agent's queries. Every number it returns must be in the reply, so select only what was asked for.
+  gateway as the agent's queries, and again if a number is missing in the reply: an answer about right now can move
+  while the agent works. Every number it returns must be in the reply, so select only what was asked for.
 - **Check it by hand** against a verified example or a report before you add it.
 - **Ask a question with one right answer:** say the period, and the unit if there could be several.
 - **For something that is not in the data**, use `behavior: explains_not_available` instead of `answer`.

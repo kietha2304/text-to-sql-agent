@@ -12,10 +12,10 @@ model. People reach it through a web chat or the terminal.
 
 ```mermaid
 flowchart TD
-    request(["Question, with up to<br/>10 earlier turns"]) --> route["<b>pick_domain</b> (small model)<br/>yes or no to each domain<br/>in AGENT.md, and read<br/>the data's dates"]
-    route -- "shared files, INDEX.md<br/>and the dates" --> think
-    route -- "same data as then?" --> earlier[("Earlier results,<br/>charts and tables<br/>of this chat")]
-    earlier -- "still true" --> think
+    request(["Question, with up to<br/>10 earlier turns"]) --> route["<b>pick_domain</b> (small model)<br/>yes or no to each<br/>domain in AGENT.md"]
+    route -- "shared files<br/>and INDEX.md" --> think
+    route -- "less than two<br/>hours old?" --> earlier[("Earlier results,<br/>charts and tables<br/>of this chat")]
+    earlier -- yes --> think
 
     think["<b>think</b> (best model)<br/>First: what do earlier<br/>results answer already?<br/>Plan queries for the rest.<br/>Then: is another round<br/>worth it?"]
     think == "yes, up to<br/>8 rounds" ==> run[["<b>run_calls</b><br/>up to 8 at once"]]
@@ -44,7 +44,7 @@ draft. Both have a limit, so neither can run forever.
 
 | Step | What it does |
 | --- | --- |
-| `pick_domain` | A small model says yes or no to each domain in the index of `AGENT.md`. Meanwhile one quick query finds the first and newest day in the data, and shows which [earlier results](#using-earlier-results-again) are still true |
+| `pick_domain` | A small model says yes or no to each domain in the index of `AGENT.md`. The question gets the date and time it was asked, and the [earlier results](#using-earlier-results-again) that can be used again |
 | `think` | The model reads the results so far, also those of earlier questions. It asks for more calls, or writes a draft |
 | `run_calls` | Runs the calls of a round at the same time: knowledge files, MCP tools, charts and tables |
 | `check_answer` | A small model compares the draft with the tool results and the knowledge, and looks for anything that gives away how the agent works inside. If it objects, the best model decides |
@@ -68,7 +68,7 @@ project:
 | Step | Model | Why |
 | --- | --- | --- |
 | `pick_domain` | `gpt-6-luna`, through OpenAI's [Decisions API](https://developers.openai.com/api/docs/guides/decisions) | It only gives the chance that each domain is needed, and writes nothing. It found the right one for 88 of 89 questions, and `gpt-6.2-sol` for 84. It takes 0.4 seconds instead of 1.4 |
-| `think` | `gpt-6.2-sol` | It plans the queries and writes the reply, so the answer depends on it most. `gpt-6.1-terra` costs half, but in one run of `evals/` with rephrased questions it got 14 of 16 right, and both that were wrong ask how many orders are waiting to be shipped |
+| `think` | `gpt-6.2-sol` | It plans the queries and writes the reply, so the answer depends on it most. `gpt-6.1-terra` costs half. In one run of `evals/` with rephrased questions both got 20 of 20 right, but with Terra a question took 20 seconds instead of 14, and cost only 23% less, because `gpt-6-luna` objected to 6 of its replies instead of 2 |
 | `check_answer`, first look | `gpt-6-luna` with high effort | In 101 drafts, 78 of them with a mistake, mostly put in on purpose, it found 73 mistakes and `gpt-6.2-sol` 72. But it also rejected a good one |
 | `check_answer`, second look | `gpt-6.2-sol` | It only reads what the first look rejects, 2 of 21 drafts in a trial. So a good draft is not sent back for a detail |
 
@@ -94,14 +94,14 @@ what those already answer:
 Each earlier result, chart and table has an id with the number of its question: `t2r3` is result `r3` of the
 second. The checker sees the same rows, so a reply without a query is checked like any other.
 
-**When a result is no longer used.** The numbers change when the data is loaded, up to every two hours. So the
-steps of each question keep a mark, made of the first day, the newest day and the number of orders in the data,
-and of the contents of `knowledge/`. If the mark is different now, the model still reads the earlier questions
-and replies, but gets no ids, and queries again. The same goes for:
+**When a result is no longer used.** The numbers change when the data is loaded, every two hours at most. So a
+result can be used for two hours after its question, unless `knowledge/` has changed. Later, the model still reads
+the earlier questions and replies, but gets no ids, and queries again. If the data was loaded in between, a
+follow-up can use numbers from just before that. Ask to refresh them to be sure. These are not used again either:
 
 - results of more than 100 rows, because only the first 100 are kept
 - the oldest results, once those of the chat have more than 1000 rows together
-- questions answered before this was added, which have no mark
+- questions answered before this was added, which have no time
 - other chats: nothing is shared between them
 
 It is the model that decides whether a result covers the question. It is told not to add up rates, averages or
@@ -118,7 +118,7 @@ text. So each request goes from what changes least to what changes most, with a 
 | The tools with their descriptions, the instructions, and the files every domain shares | Every question |
 | The index of each picked domain, always in the same order | Questions about the same domain |
 | Each earlier turn, on its own | Later questions in the same chat |
-| The dates, the question, the queries and the draft | No other question, so these have no mark |
+| The question with its time, the queries and the draft | No other question, so these have no mark |
 
 - **Keeping costs a quarter more than sending.** So the checkers, which send their last part only once, keep nothing after the last mark. The analyst does, because each of its rounds starts with the one before.
 - **Old turns go five at a time.** Leaving out one with every question would change the start of the conversation
@@ -189,8 +189,9 @@ under one. So the model plans ahead. It works out what the answer will need and 
 in the first round, where they run at the same time. It then reads the results and goes another round only
 for what it could not foresee, such as why a number looks unusual, or to make a chart or table.
 
-The dates come with the files for the same reason. "Last month" depends on the newest day in the data, and
-without it the model has to spend a round asking.
+"Today" and "now" are the real date and time, which come with the question, so nothing is queried for them. **This
+needs fresh data.** If loading stops, orders that were shipped since still look unshipped, and more of them look
+overdue every hour.
 
 | Limit | Value | When it is reached |
 | --- | --- | --- |
@@ -199,6 +200,7 @@ without it the model has to spend a round asking.
 | Attempts | 5 | The user is told there is no trusted answer, and why |
 | Time and rows for one query | 30 seconds, 1000 rows | Set in `gateway/.env` |
 | Earlier turns | 10 | The oldest five are no longer sent to the model, so it gets 6 to 10. They stay in the chat. More turns cost more with every question |
+| Age of an earlier result | 2 hours | It is queried again |
 | Rows kept of one result | 100 | A longer result is queried again when a later question needs it |
 | Rows of all earlier results together | 1000 | The oldest results are left out |
 
@@ -379,7 +381,6 @@ for about half an hour, to [charge less for it](#paying-less-for-what-is-sent-ag
 | `loop/model.py` | The OpenAI model of each step, their settings, and the marks for what OpenAI keeps. The only file that knows the provider |
 | `loop/knowledge.py` | Loads a domain, and opens single files for the model |
 | `loop/gateway.py` | Starts the gateway and turns its MCP tools into LangChain tools |
-| `loop/dates.py` | Queries which days the data covers, and whether it was loaded again |
 | `loop/display.py` | Checks charts and tables, fills them from a query result, and takes the options out of a draft |
 | `loop/history.py` | Puts the last turns of the chat in front of a question, and finds which of their results can be used again |
 | `loop/run.py` | Answers one question, start to finish. The terminal and the web chat both use it |

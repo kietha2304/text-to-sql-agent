@@ -16,7 +16,7 @@ cases:
               sum(CASE WHEN funded_by = 'platform' THEN discount_amount_usd ELSE 0 END) AS paid_by_platform
           FROM fct_voucher_uses AS v
           INNER JOIN fct_orders AS o ON o.order_id = v.order_id
-          CROSS JOIN (SELECT date_trunc('month', max(order_date)) AS this_month FROM fct_orders) AS latest
+          CROSS JOIN (SELECT date_trunc('month', today()) AS this_month) AS latest
           WHERE o.is_confirmed AND NOT o.is_cancelled
               AND o.order_date >= this_month - INTERVAL 1 MONTH AND o.order_date < this_month
 

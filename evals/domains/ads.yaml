@@ -10,6 +10,6 @@ cases:
         - |
           SELECT campaign_type, sum(sales_amount_usd) / sum(spend_usd) AS return_on_ad_spend
           FROM fct_ad_daily
-          CROSS JOIN (SELECT date_trunc('month', max(order_date)) AS this_month FROM fct_orders) AS latest
+          CROSS JOIN (SELECT date_trunc('month', today()) AS this_month) AS latest
           WHERE stat_date >= this_month - INTERVAL 1 MONTH AND stat_date < this_month
           GROUP BY 1

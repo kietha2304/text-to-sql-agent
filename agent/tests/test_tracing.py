@@ -103,8 +103,7 @@ async def test_a_trace_shows_the_question_the_work_and_the_reply(sent):
     assert names[picking["parent"].span_id] == "pick_domain"
     types = [span["langfuse.observation.type"] for span in spans]
     assert types.count("generation") == 3
-    dates, query = [span for span in spans if span["langfuse.observation.type"] == "tool"]
-    assert "newest_day" in dates["langfuse.observation.input"]
+    [query] = [span for span in spans if span["langfuse.observation.type"] == "tool"]
     assert "SELECT gmv" in query["langfuse.observation.input"]
     assert "30.50" in query["langfuse.observation.output"]
 

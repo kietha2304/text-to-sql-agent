@@ -11,6 +11,6 @@ cases:
           SELECT s.shop_type, sum(c.is_answered_in_time) / count(*) AS response_rate
           FROM fct_chats AS c
           INNER JOIN dim_shops AS s ON s.shop_id = c.shop_id
-          CROSS JOIN (SELECT date_trunc('month', max(chat_date)) AS this_month FROM fct_chats) AS latest
+          CROSS JOIN (SELECT date_trunc('month', today()) AS this_month) AS latest
           WHERE c.chat_date >= this_month - INTERVAL 1 MONTH AND c.chat_date < this_month
           GROUP BY 1

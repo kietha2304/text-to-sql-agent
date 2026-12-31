@@ -8,7 +8,7 @@ belongs to. It may be rounded, to two digits or more: 0.8487 may be shown as 84.
 import json
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -40,6 +40,7 @@ class Fact:
     names: tuple[str, ...]
     column: str
     value: float
+    before: float | None = None  # its value when the question was asked, if it was looked up twice
 
     def __str__(self) -> str:
         return f"{' '.join((*self.names, self.column))} = {self.value:,.4g}".replace("_", " ")
@@ -56,7 +57,8 @@ class Shown:
     def is_fact(self, fact: Fact) -> bool:
         if not words(" ".join(fact.names)) <= self.words:
             return False
-        off, size = abs(self.value - fact.value), abs(fact.value)
+        low, high = sorted((fact.value, fact.value if fact.before is None else fact.before))
+        off, size = max(low - self.value, self.value - high, 0), abs(fact.value)
         if off <= 1e-6 * size:
             return True
         # A little over half a step: a number may be rounded by the query and again by the reply.
@@ -75,6 +77,12 @@ def facts(columns: list[str], rows: Iterable[list[Any]]) -> list[Fact]:
             if number is not None
         ]
     return found
+
+
+def moved(before: Iterable[Fact], after: Iterable[Fact]) -> list[Fact]:
+    """The right answer of now, with what it was. A reply can show any number in between."""
+    was = {(fact.names, fact.column): fact.value for fact in before}
+    return [replace(fact, before=was.get((fact.names, fact.column))) for fact in after]
 
 
 def missing(right: Iterable[Fact], blocks: Iterable[dict[str, Any]]) -> list[Fact]:
